@@ -1,12 +1,6 @@
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 
 export function AboutPage() {
-  useEffect(() => {
-    document.title = 'About – Settlers of Oregon | Free Catan-Style Game, No Ads'
-    return () => { document.title = 'Settlers of Oregon – Catan-Style Board Game Online' }
-  }, [])
-
   const sectionStyle = { marginBottom: 28 }
   const h2Style = { margin: '0 0 12px', fontSize: 20, fontWeight: 'bold', color: 'var(--ink)' }
   const pStyle = { margin: 0, lineHeight: 1.6, color: 'var(--ink)', opacity: 0.9 }
@@ -41,78 +35,41 @@ export function AboutPage() {
           About Settlers of Oregon
         </h1>
         <p style={{ margin: '0 0 24px', color: 'var(--ink)', opacity: 0.85, fontSize: 15 }}>
-          A free Catan-style board game you can play instantly in your browser. No ads, no sign-up required.
+          A free Catan-style board game you can play in your browser, set on the Oregon Trail.
         </p>
 
-        {/* Positioning content: "No Ads, No Bloat" promise near the fold for SEO (free no ads catan, play without sign up) */}
-        <section style={sectionStyle} aria-label="Why play here">
-          <ul
-            style={{
-              margin: 0,
-              paddingLeft: 20,
-              lineHeight: 1.8,
-              color: 'var(--ink)',
-              fontSize: 16,
-              fontWeight: 600,
-            }}
-          >
-            <li>Play instantly in browser</li>
-            <li>No ads. No sign-up required.</li>
-            <li>Lightweight &amp; fast.</li>
+        <section style={sectionStyle}>
+          <h2 style={h2Style}>What you get</h2>
+          <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8, color: 'var(--ink)', fontSize: 16 }}>
+            <li>Solo games against one, two or three computer opponents who trade with you</li>
+            <li>Online games for two to four players, joined by a link</li>
+            <li>A new board every game, with 19 hexes and harbors around the coast</li>
+            <li>Oregon&apos;s Omens, an optional deck of 31 different cards</li>
+            <li>No ads, no sign-up and nothing to download</li>
           </ul>
         </section>
 
-        {/* Oregon angle: thematic differentiation for "Oregon Trail style games", "historical strategy browser games" */}
         <section style={sectionStyle}>
           <h2 style={h2Style}>How is this different from Catan?</h2>
           <p style={pStyle}>
-            A historical survival twist on the classic trading game. Manage your wagon train, trade resources, and survive the frontier in 1848. Same hex-based strategy you love—with optional Oregon’s Omens cards for bonuses and hazards on the trail.
+            If you know Catan, you can start playing right away. You collect the same kinds of resources and race to 10 victory points. These rules are different:
+          </p>
+          <ul style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.7, color: 'var(--ink)', opacity: 0.9 }}>
+            <li><strong>Omen cards instead of development cards.</strong> There are no knights and no Largest Army. The optional Omens deck has cards that help you and cards that hurt you.</li>
+            <li><strong>Omen Hand.</strong> With Omens on, the first player to buy 5 cards takes an award worth 2 victory points.</li>
+            <li><strong>Longest Road starts at 6.</strong> You need 6 connected roads to claim it, not 5.</li>
+            <li><strong>Nobody discards on a 7.</strong> The robber still moves and steals one resource.</li>
+          </ul>
+          <p style={{ ...pStyle, marginTop: 8 }}>
+            <Link to="/how-to-play" style={{ color: 'var(--cta)' }}>Read the full rules</Link>
           </p>
         </section>
 
-        {/* Compare table: "Colonist.io alternatives", "sites like Catan Universe" – use HTML table for featured snippets */}
         <section style={sectionStyle}>
-          <h2 style={h2Style}>Why play Settlers of Oregon?</h2>
-          <table
-            style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              fontSize: 14,
-              color: 'var(--ink)',
-            }}
-            summary="Comparison: Hex Hobbyist vs other Catan-style sites"
-          >
-            <thead>
-              <tr>
-                <th scope="col" style={{ textAlign: 'left', padding: '10px 12px', borderBottom: '2px solid var(--paper-border)', fontWeight: 600 }}>
-                  Feature
-                </th>
-                <th scope="col" style={{ textAlign: 'left', padding: '10px 12px', borderBottom: '2px solid var(--paper-border)', fontWeight: 600 }}>
-                  Hex Hobbyist
-                </th>
-                <th scope="col" style={{ textAlign: 'left', padding: '10px 12px', borderBottom: '2px solid var(--paper-border)', fontWeight: 600 }}>
-                  Other sites
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--paper-border)' }}>Price</td>
-                <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--paper-border)' }}>Free</td>
-                <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--paper-border)' }}>Free (with ads) or subscription</td>
-              </tr>
-              <tr>
-                <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--paper-border)' }}>Registration</td>
-                <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--paper-border)' }}>Not required</td>
-                <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--paper-border)' }}>Required</td>
-              </tr>
-              <tr>
-                <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--paper-border)' }}>Gameplay</td>
-                <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--paper-border)' }}>Instant browser play</td>
-                <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--paper-border)' }}>Long loading or app download</td>
-              </tr>
-            </tbody>
-          </table>
+          <h2 style={h2Style}>Who makes it?</h2>
+          <p style={pStyle}>
+            Hexhobbyist is an independent site for free hex board games. Updates are listed in the <Link to="/changelog" style={{ color: 'var(--cta)' }}>changelog</Link>.
+          </p>
         </section>
 
         <p style={{ marginTop: 32, color: 'var(--ink)', opacity: 0.8, fontSize: 14 }}>
