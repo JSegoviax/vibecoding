@@ -45,15 +45,16 @@ export function HomePage() {
           maxWidth: 640,
         }}
       >
-        <h1
-          style={{ margin: 0, fontSize: 32, color: 'var(--ink)', cursor: 'pointer', userSelect: 'none' }}
-          onClick={handleTitleClick}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => e.key === 'Enter' && handleTitleClick()}
-          aria-label={SITE_NAME}
-        >
-          {SITE_NAME}
+        <h1 style={{ margin: 0, fontSize: 32, color: 'var(--ink)' }}>
+          <span
+            style={{ cursor: 'pointer', userSelect: 'none' }}
+            onClick={handleTitleClick}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && handleTitleClick()}
+          >
+            {SITE_NAME}
+          </span>
         </h1>
         <p style={{ margin: '8px 0 24px', color: 'var(--ink)', opacity: 0.9, fontSize: 18 }}>
           Hex-based board games. Free to play in your browser.
@@ -97,9 +98,22 @@ export function HomePage() {
             </Link>
           )}
         </div>
-        <p style={{ marginTop: 28, fontSize: 14, color: 'var(--ink)', opacity: 0.8 }}>
+        <p style={{ margin: '24px 0 0', maxWidth: 440, fontSize: 15, lineHeight: 1.6, color: 'var(--ink)', opacity: 0.9 }}>
+          Settlers of Oregon is a free Catan-style board game set on the Oregon Trail. Play against one to
+          three computer opponents, or send friends a link and play together. There are no ads, nothing to
+          download and no account to make.
+        </p>
+        <p style={{ marginTop: 20, fontSize: 14, color: 'var(--ink)', opacity: 0.8 }}>
           <Link to="/games" style={{ color: 'var(--cta)', textDecoration: 'none' }}>
             View all games →
+          </Link>
+          {' · '}
+          <Link to="/how-to-play" style={{ color: 'var(--cta)', textDecoration: 'none' }}>
+            How to play
+          </Link>
+          {' · '}
+          <Link to="/faq" style={{ color: 'var(--cta)', textDecoration: 'none' }}>
+            FAQ
           </Link>
           {' · '}
           <Link to="/about" style={{ color: 'var(--cta)', textDecoration: 'none' }}>

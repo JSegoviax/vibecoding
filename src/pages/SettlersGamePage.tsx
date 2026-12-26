@@ -9,6 +9,7 @@ import { DiceRollAnimation } from '../components/DiceRollAnimation'
 import { GameHistory } from '../components/GameHistory'
 import { ColorSelection } from '../components/ColorSelection'
 import { MultiplayerLobby } from '../components/MultiplayerLobby'
+import { SettlersIntro } from '../components/SettlersIntro'
 import {
   createInitialState,
   appendGameLog,
@@ -70,6 +71,7 @@ import type { GameState, PlayerId } from '../game/types'
 import { TERRAIN_LABELS } from '../game/terrain'
 import { trackEvent } from '../utils/analytics'
 import { SETTLERS_PATH } from '../config/games'
+import { getPageSeo } from '../config/seo'
 
 const SETTLERS_LOBBY_PATH = `${SETTLERS_PATH}/lobby`
 
@@ -123,7 +125,7 @@ export function SettlersGamePage() {
   // SEO: update document title per screen for better discoverability and tabs
   useEffect(() => {
     const titles: Record<StartScreen, string> = {
-      mode: 'Settlers of Oregon – Catan-Style Board Game Online',
+      mode: getPageSeo(SETTLERS_PATH)!.title,
       'ai-count': 'Settlers of Oregon – Play vs AI',
       colors: 'Settlers of Oregon – Choose Your Color',
       multiplayer: 'Settlers of Oregon – Multiplayer',
@@ -635,6 +637,7 @@ export function SettlersGamePage() {
               <Link to="/faq" style={{ color: 'var(--muted, #6b7280)', textDecoration: 'none' }}>FAQ</Link>
             </p>
           </main>
+          <SettlersIntro />
         </div>
       </>
     )
