@@ -1,15 +1,7 @@
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { CHANGELOG_ENTRIES } from '../data/changelog'
 
 export function ChangelogPage() {
-  useEffect(() => {
-    document.title = 'Changelog – Settlers of Oregon'
-    return () => {
-      document.title = 'Settlers of Oregon – Catan-Style Board Game Online'
-    }
-  }, [])
-
   return (
     <div
       className="parchment-page"

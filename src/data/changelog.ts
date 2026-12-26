@@ -1,6 +1,6 @@
 /**
  * Changelog / patch notes for SEO and transparency.
- * When you add new entries (new text), update the sitemap lastmod for /changelog.
+ * The sitemap date for /changelog comes from the newest entry here, so there is nothing else to update.
  *
  * SAFETY RULES (do not break):
  * - Keep wording player-facing only. No internal jargon, variable names, or tech stack (e.g. Vercel, Supabase).
@@ -49,7 +49,6 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       'Roads: New striped road assets with animated placement effects and correct player coloring.',
       'Cities & Settlements: Fixed scale of city icons and added "pulse" animation to valid building spots during setup.',
       'Harbors: Redesigned piers to connect seamlessly with the coast; fixed graphical stretching issues.',
-      'Oregon Capitalist: Added Prestige system, Spirit Shop scaling, and end-game buffs.',
     ],
   },
   {
@@ -57,7 +56,6 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     dateLabel: 'Feb 4, 2026',
     items: [
       'Visuals: Updated Omen card icon to purple pentagram design.',
-      'Gameplay: Adjusted unlock requirements for mid/late game in Oregon Capitalist.',
       'Fixes: Resolved issues with Farm Swap omen and harbor ship icons.',
     ],
   },
