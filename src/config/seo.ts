@@ -1,0 +1,168 @@
+/**
+ * Titles, descriptions and structured data for every page that search engines
+ * and AI assistants should read. scripts/prerender.mjs writes one HTML file for
+ * each entry in PAGES at build time, and sitemap.xml from the same list.
+ *
+ * To add a page: add its <Route> in App.tsx, then add an entry here.
+ * Pages that are not listed (multiplayer rooms, the lobby) are served with noindex.
+ */
+import { LATEST_CHANGELOG_DATE } from '../data/changelog'
+import { SETTLERS_PATH, SITE_NAME } from './games'
+
+export const SITE_URL = 'https://hexhobbyist.com'
+
+const SHARE_IMAGE = `${SITE_URL}/og-image.png`
+const SHARE_IMAGE_ALT = 'Settlers of Oregon, a hex board with forests, fields, mountains and number tokens'
+
+export interface PageSeo {
+  path: string
+  title: string
+  description: string
+  /** Date the words on the page last changed (YYYY-MM-DD). Update it when they do. */
+  lastmod: string
+  jsonLd?: object[]
+}
+
+const SETTLERS_DESCRIPTION =
+  'Play a free Catan-style hex board game in your browser, solo against 1 to 3 computer opponents or online with friends. No ads, no download, no sign-up.'
+
+export const PAGES: PageSeo[] = [
+  {
+    path: '/',
+    title: 'Hexhobbyist: Free Hex Board Games to Play Online',
+    description:
+      'Free hex strategy board games that run in your browser. Play Settlers of Oregon, a Catan-style game, against the computer or with friends. No ads, no sign-up.',
+    lastmod: '2026-12-26',
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: SITE_NAME,
+        url: `${SITE_URL}/`,
+        description: 'Free hex-based board games to play in the browser.',
+      },
+    ],
+  },
+  {
+    path: '/games',
+    title: 'All Games: Free Browser Board Games | Hexhobbyist',
+    description:
+      'Every game on Hexhobbyist. All of them are free and run in your browser on desktop or mobile, with nothing to install.',
+    lastmod: '2026-12-26',
+  },
+  {
+    path: SETTLERS_PATH,
+    title: 'Settlers of Oregon: Free Catan-Style Game vs AI or Friends',
+    description: SETTLERS_DESCRIPTION,
+    lastmod: '2026-12-26',
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': ['VideoGame', 'WebApplication'],
+        name: 'Settlers of Oregon',
+        url: `${SITE_URL}${SETTLERS_PATH}`,
+        image: SHARE_IMAGE,
+        description: SETTLERS_DESCRIPTION,
+        genre: ['Strategy', 'Board game'],
+        gamePlatform: 'Web browser',
+        applicationCategory: 'GameApplication',
+        operatingSystem: 'Any',
+        browserRequirements: 'Requires JavaScript',
+        playMode: ['SinglePlayer', 'MultiPlayer'],
+        numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 4 },
+        isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      },
+    ],
+  },
+  {
+    path: '/how-to-play',
+    title: 'How to Play Settlers of Oregon: Rules, Costs and Omen Cards',
+    description:
+      'The full rules for Settlers of Oregon: setup, turns, building costs, trading, harbors, the robber, victory points, and what every Omen card does.',
+    lastmod: '2026-12-26',
+  },
+  {
+    path: '/faq',
+    title: 'Settlers of Oregon FAQ: Players, AI, Multiplayer and Rules',
+    description:
+      'Answers about Settlers of Oregon: how many people can play, how to play against the computer or with friends, whether you need an account, and what it runs on.',
+    lastmod: '2026-12-26',
+  },
+  {
+    path: '/about',
+    title: 'About Settlers of Oregon: How It Differs From Catan',
+    description:
+      'What Settlers of Oregon is, how its rules differ from Catan, and what you get for free: solo play against AI, online games with friends, and Omen cards.',
+    lastmod: '2026-12-26',
+  },
+  {
+    path: '/changelog',
+    title: 'Changelog: What Is New in Settlers of Oregon',
+    description: 'Updates to Settlers of Oregon by date: new features, rule changes, art and fixes.',
+    lastmod: LATEST_CHANGELOG_DATE,
+  },
+]
+
+export const NOT_FOUND: Omit<PageSeo, 'lastmod'> = {
+  path: '/404',
+  title: 'Page not found | Hexhobbyist',
+  description: 'There is no page at this address.',
+}
+
+/** Game rooms, the lobby and anything else that is not in PAGES. */
+export const APP_SHELL: Omit<PageSeo, 'lastmod'> = {
+  path: '',
+  title: SITE_NAME,
+  description: 'Free hex board games in your browser.',
+}
+
+export function normalizePath(pathname: string): string {
+  return pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+}
+
+export function getPageSeo(pathname: string): PageSeo | undefined {
+  const path = normalizePath(pathname)
+  return PAGES.find((p) => p.path === path)
+}
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/** The <head> tags for one page, as HTML. Used at build time only. */
+export function headHtml(page: Omit<PageSeo, 'lastmod'>, indexable: boolean): string {
+  const title = escapeHtml(page.title)
+  const description = escapeHtml(page.description)
+  const tags = [`<title>${title}</title>`, `<meta name="description" content="${description}" />`]
+  if (indexable) {
+    const url = `${SITE_URL}${page.path}`
+    tags.push('<meta name="robots" content="index, follow, max-image-preview:large" />')
+    tags.push(`<link rel="canonical" href="${url}" />`)
+    tags.push(`<meta property="og:url" content="${url}" />`)
+  } else {
+    tags.push('<meta name="robots" content="noindex, follow" />')
+  }
+  tags.push(
+    '<meta property="og:type" content="website" />',
+    `<meta property="og:site_name" content="${SITE_NAME}" />`,
+    '<meta property="og:locale" content="en_US" />',
+    `<meta property="og:title" content="${title}" />`,
+    `<meta property="og:description" content="${description}" />`,
+    `<meta property="og:image" content="${SHARE_IMAGE}" />`,
+    '<meta property="og:image:width" content="1200" />',
+    '<meta property="og:image:height" content="630" />',
+    `<meta property="og:image:alt" content="${escapeHtml(SHARE_IMAGE_ALT)}" />`,
+    '<meta name="twitter:card" content="summary_large_image" />'
+  )
+  for (const data of page.jsonLd ?? []) {
+    tags.push(`<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`)
+  }
+  return tags.join('\n    ')
+}
+
+export function sitemapXml(): string {
+  const urls = PAGES.map(
+    (p) => `  <url>\n    <loc>${SITE_URL}${p.path}</loc>\n    <lastmod>${p.lastmod}</lastmod>\n  </url>`
+  )
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`
+}

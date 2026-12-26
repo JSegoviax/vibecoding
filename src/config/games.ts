@@ -5,6 +5,10 @@
 
 export const SITE_NAME = 'Hexhobbyist'
 
+/** Shown wherever a page compares the game with Catan at length */
+export const INDEPENDENCE_NOTICE =
+  'Settlers of Oregon is an independent game. It is not affiliated with or endorsed by Catan GmbH or Catan Studio. CATAN is a trademark of Catan GmbH.'
+
 /** Oregon Capitalist is behind a secret — not shown in games list. Unlock via gesture + password. */
 export const OREGON_CAPITALIST_STORAGE_KEY = 'oc_unlocked'
 export const OREGON_CAPITALIST_PASSWORD =

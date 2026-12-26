@@ -2,11 +2,19 @@ import { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom'
 import { HomePage } from './pages/HomePage'
 import { GamesIndexPage } from './pages/GamesIndexPage'
-import { SettlersGamePage } from './pages/SettlersGamePage'
-import { LobbyBrowserPage } from './pages/LobbyBrowserPage'
-import { OregonCapitalistGate } from './components/OregonCapitalistGate'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { RouteHead } from './components/RouteHead'
 import { SETTLERS_PATH } from './config/games'
 
+const SettlersGamePage = lazy(() =>
+  import('./pages/SettlersGamePage').then((m) => ({ default: m.SettlersGamePage }))
+)
+const LobbyBrowserPage = lazy(() =>
+  import('./pages/LobbyBrowserPage').then((m) => ({ default: m.LobbyBrowserPage }))
+)
+const OregonCapitalistGate = lazy(() =>
+  import('./components/OregonCapitalistGate').then((m) => ({ default: m.OregonCapitalistGate }))
+)
 const GameRoom = lazy(() =>
   import('./components/GameRoom').then((m) => ({ default: m.GameRoom }))
 )
@@ -68,15 +76,30 @@ function BodyClassEffect() {
   return null
 }
 
-export default function App() {
+/** All routes, without a router, so the build can render them to HTML (see entry-server.tsx) */
+export function AppRoutes() {
   return (
-    <BrowserRouter>
+    <>
       <BodyClassEffect />
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/games" element={<GamesIndexPage />} />
-        <Route path="/games/settlers-of-oregon" element={<SettlersGamePage />} />
-        <Route path="/games/settlers-of-oregon/lobby" element={<LobbyBrowserPage />} />
+        <Route
+          path="/games/settlers-of-oregon"
+          element={
+            <Suspense fallback={fallback}>
+              <SettlersGamePage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/games/settlers-of-oregon/lobby"
+          element={
+            <Suspense fallback={fallback}>
+              <LobbyBrowserPage />
+            </Suspense>
+          }
+        />
         <Route
           path="/games/settlers-of-oregon/game/:gameId"
           element={
@@ -85,7 +108,14 @@ export default function App() {
             </Suspense>
           }
         />
-        <Route path="/games/oregon-capitalist" element={<OregonCapitalistGate />} />
+        <Route
+          path="/games/oregon-capitalist"
+          element={
+            <Suspense fallback={fallback}>
+              <OregonCapitalistGate />
+            </Suspense>
+          }
+        />
         <Route
           path="/how-to-play"
           element={
@@ -120,7 +150,18 @@ export default function App() {
         />
         {/* Backward compat: /game/:id → /games/settlers-of-oregon/game/:id */}
         <Route path="/game/:gameId" element={<RedirectLegacyGame />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      {/* After Routes, so its title wins over the ones pages set for themselves on arrival */}
+      <RouteHead />
+    </>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
     </BrowserRouter>
   )
 }

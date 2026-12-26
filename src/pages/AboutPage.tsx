@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { INDEPENDENCE_NOTICE } from '../config/games'
 
 export function AboutPage() {
   const sectionStyle = { marginBottom: 28 }
@@ -71,6 +72,10 @@ export function AboutPage() {
             Hexhobbyist is an independent site for free hex board games. Updates are listed in the <Link to="/changelog" style={{ color: 'var(--cta)' }}>changelog</Link>.
           </p>
         </section>
+
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: 'var(--ink)', opacity: 0.8 }}>
+          {INDEPENDENCE_NOTICE}
+        </p>
 
         <p style={{ marginTop: 32, color: 'var(--ink)', opacity: 0.8, fontSize: 14 }}>
           <Link to="/games/settlers-of-oregon" style={{ color: 'var(--cta)', textDecoration: 'none' }}>← Back to game</Link>

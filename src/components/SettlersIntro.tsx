@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { INDEPENDENCE_NOTICE } from '../config/games'
 
 const h2Style = { margin: '0 0 8px', fontSize: 18 }
 const pStyle = { margin: '0 0 20px', fontSize: 15, lineHeight: 1.6 }
@@ -24,6 +25,7 @@ export function SettlersIntro() {
         Turn on this optional deck for cards that help you, like Gold Rush, and cards that hurt, like Dust Storm.{' '}
         <Link to="/how-to-play" style={linkStyle}>See every card and the full rules</Link>.
       </p>
+      <p style={{ margin: '20px 0 0', fontSize: 12, lineHeight: 1.5, opacity: 0.75 }}>{INDEPENDENCE_NOTICE}</p>
     </section>
   )
 }
