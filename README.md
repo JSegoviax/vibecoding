@@ -1,5 +1,7 @@
 # Settlers of Oregon
 
+**[Play it free at hexhobbyist.com](https://hexhobbyist.com/games/settlers-of-oregon)**
+
 A browser-based, Catan-style hex board game. Place settlements and roads, roll for resources, trade with the bank or with the AI, and build your way to 10 victory points. Supports single-player vs AI (2–4 players) and remote multiplayer via Supabase.
 
 ---
@@ -12,6 +14,8 @@ npm run dev
 ```
 
 Open the URL shown (usually `http://localhost:5173`).
+
+`npm run build` also writes each page in `src/config/seo.ts` as a finished HTML file, so search engines and AI assistants can read it. See `scripts/prerender.mjs`.
 
 ---
 
