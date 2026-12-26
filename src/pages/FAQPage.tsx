@@ -1,21 +1,18 @@
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 
 const FAQ: { q: string; a: string }[] = [
-  { q: 'What is Settlers of Oregon?', a: 'A free online Catan-style strategy board game. Collect resources, trade, and build roads, settlements, and cities. First to 10 victory points wins.' },
-  { q: 'How do I play vs the computer?', a: 'Click "Play vs AI" on the home screen, choose your color (and optionally Oregon\'s Omens), then start. You and the AI take turns rolling, building, and trading.' },
-  { q: 'How do I play with friends?', a: 'Click "Multiplayer", create a game and share the link, or enter a game code to join. Once everyone joins, the host starts the game.' },
-  { q: "What is Oregon's Omens?", a: "An optional expansion with special cards. Spend resources to draw cards for bonuses or effects. Enable it when creating or joining a game." },
-  { q: 'Is the game free?', a: 'Yes. Free to play in your browser. No account needed for single-player vs AI.' },
-  { q: 'What do I need to play?', a: 'A modern browser with JavaScript (Chrome, Firefox, Safari, or Edge). Works on desktop and mobile.' },
+  { q: 'What is Settlers of Oregon?', a: 'A free Catan-style strategy board game you play in your browser. Collect resources, trade, and build roads, settlements, and cities. The first player to 10 victory points wins.' },
+  { q: 'Is it free?', a: 'Yes. The whole game is free and has no ads.' },
+  { q: 'Do I need an account?', a: 'No. You can play solo or online without signing up. Online games ask for a name, and you can leave it blank.' },
+  { q: 'How many people can play?', a: 'One to four. A solo game has you and one, two, or three computer opponents. An online game has two, three, or four seats, and the computer fills any seat left empty.' },
+  { q: 'How do I play against the computer?', a: 'Choose "Play vs AI", then the number of opponents and your color. You can turn on Oregon\'s Omens on the same screen. You and the computer players take turns rolling, building, and trading.' },
+  { q: 'How do I play with friends?', a: 'Choose "Multiplayer", create a game, and send your friends the link. Any player can start the game once everyone who is coming has joined.' },
+  { q: "What is Oregon's Omens?", a: "An optional deck of 31 different cards. Spend 1 wheat, 1 sheep, and 1 ore to draw one. Some help you and some hurt you, and buying at least 5 can earn you 2 victory points." },
+  { q: 'What do I need to play?', a: 'A modern browser with JavaScript (Chrome, Firefox, Safari, or Edge), on a computer, tablet, or phone. There is nothing to download.' },
+  { q: 'Does it save my game?', a: 'Yes, for solo games. If you close the page and come back in the same browser, you can pick up where you left off.' },
 ]
 
 export function FAQPage() {
-  useEffect(() => {
-    document.title = 'FAQ – Settlers of Oregon'
-    return () => { document.title = 'Settlers of Oregon – Catan-Style Board Game Online' }
-  }, [])
-
   const faqSchema = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -52,9 +49,9 @@ export function FAQPage() {
         >
           ← Back to game
         </Link>
-        <h1 style={{ margin: '0 0 8px', fontSize: 28, fontWeight: 'bold' }}>FAQ</h1>
+        <h1 style={{ margin: '0 0 8px', fontSize: 28, fontWeight: 'bold' }}>Settlers of Oregon FAQ</h1>
         <p style={{ margin: '0 0 32px', color: 'var(--ink)', opacity: 0.85, fontSize: 15 }}>
-          Frequently asked questions about Settlers of Oregon
+          Players, computer opponents, online games and accounts
         </p>
         <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
           {FAQ.map((item, i) => (
