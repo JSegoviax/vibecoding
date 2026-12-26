@@ -167,7 +167,7 @@ export function ColorSelection({ numPlayers, onColorsSelected, onBack, isVsAIMod
             onChange={(e) => setOregonsOmens(e.target.checked)}
             style={{ width: 18, height: 18 }}
           />
-          Play with Oregon&apos;s Omens
+          Play with Omen cards
         </label>
 
         <div style={{

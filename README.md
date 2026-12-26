@@ -1,6 +1,6 @@
-# Settlers of Oregon
+# Omenstead
 
-**[Play it free at hexhobbyist.com](https://hexhobbyist.com/games/settlers-of-oregon)**
+**[Play it free at boredknightly.com](https://boredknightly.com/games/omenstead)**
 
 A browser-based, Catan-style hex board game. Place settlements and roads, roll for resources, trade with the bank or with the AI, and build your way to 10 victory points. Supports single-player vs AI (2–4 players) and remote multiplayer via Supabase.
 
@@ -29,7 +29,7 @@ Open the URL shown (usually `http://localhost:5173`).
   - **Bank/harbor:** 4:1 default; 3:1 generic harbor; 2:1 specific resource harbor when you have a structure on that harbor.
   - **Player-to-player (2-player vs AI):** Offer a 1:1 trade to the AI. The AI accepts or declines with explainable reasons (e.g. “I’m saving my Ore for a city” or “You’re too close to winning”). A modal shows the AI’s reasoning after each trade (your offer and the AI’s bank trades).
 - **Longest road:** 2 VP for the longest continuous road of 5+ segments; recomputed when roads change.
-- **Oregon’s Omens (optional):** Themed buff/debuff cards; draw (cost 1 wheat, 1 sheep, 1 ore) and play buffs; debuffs resolve when drawn. Toggle at game start.
+- **Omen cards (optional):** Themed buff/debuff cards; draw (cost 1 wheat, 1 sheep, 1 ore) and play buffs; debuffs resolve when drawn. Toggle at game start.
 - **Single-player vs AI:** 2–4 player games; in 2p, Player 1 is human, Player 2 is AI. AI handles setup, dice, robber, bank trading, and building; it also evaluates your trade offers (needs-based utility + anti-kingmaking).
 - **Remote multiplayer:** Create or join a game via link; state synced with Supabase Realtime. See [docs/REMOTE_MULTIPLAYER.md](docs/REMOTE_MULTIPLAYER.md) and [docs/SUPABASE_SETUP_STEPS.md](docs/SUPABASE_SETUP_STEPS.md).
 
@@ -65,7 +65,7 @@ Open the URL shown (usually `http://localhost:5173`).
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the codebase is structured: pages, game state, AI, trading, UI flow. |
 | [docs/REMOTE_MULTIPLAYER.md](docs/REMOTE_MULTIPLAYER.md) | Remote multiplayer design and Supabase usage. |
 | [docs/SUPABASE_SETUP_STEPS.md](docs/SUPABASE_SETUP_STEPS.md) | Step-by-step Supabase project and table setup. |
-| [docs/OREGONS_OMENS_IMPLEMENTATION_PLAN.md](docs/OREGONS_OMENS_IMPLEMENTATION_PLAN.md) | Oregon’s Omens variant: deck, draw, play, effects. |
+| [docs/OREGONS_OMENS_IMPLEMENTATION_PLAN.md](docs/OREGONS_OMENS_IMPLEMENTATION_PLAN.md) | Omen cards: deck, draw, play, effects. |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Build and deployment (e.g. Vercel). |
 
 ---

@@ -38,7 +38,7 @@ export function ChangelogPage() {
             fontSize: 15,
           }}
         >
-          Recent updates to Settlers of Oregon and the site.
+          Recent updates to Omenstead and the site.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
           {CHANGELOG_ENTRIES.map((entry) => (

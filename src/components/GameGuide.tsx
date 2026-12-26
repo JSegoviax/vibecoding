@@ -234,7 +234,7 @@ export function GameGuide({ variant = 'floating' }: GameGuideProps) {
                   <li>Settlement: 1 victory point</li>
                   <li>City: 2 victory points</li>
                   <li>Longest Road: 2 victory points</li>
-                  <li>Omen Hand: 2 victory points (Oregon&apos;s Omens only)</li>
+                  <li>Omen Hand: 2 victory points (with Omen cards on)</li>
                 </ul>
               </section>
 
@@ -249,10 +249,10 @@ export function GameGuide({ variant = 'floating' }: GameGuideProps) {
 
               <section>
                 <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 18, fontWeight: 'bold', color: 'var(--cta)' }}>
-                  Oregon&apos;s Omens (optional)
+                  Omen cards (optional)
                 </h3>
                 <p style={{ margin: 0, lineHeight: 1.6, color: 'var(--ink)', opacity: 0.9, marginBottom: 8 }}>
-                  When Oregon&apos;s Omens is enabled at game start, a deck of Buff and Debuff cards is added. During your build/trade phase you may:
+                  When Omen cards are turned on at game start, a deck of Buff and Debuff cards is added. During your build/trade phase you may:
                 </p>
                 <ul style={{ margin: '8px 0', paddingLeft: 20, lineHeight: 1.8, color: 'var(--ink)', opacity: 0.9, marginBottom: 12 }}>
                   <li><strong>Draw a card:</strong> Spend 1 Wheat + 1 Sheep + 1 Ore to draw one card (once per turn). Hand limit: 5 cards.</li>

@@ -20,6 +20,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    date: '2026-12-26',
+    dateLabel: 'Dec 26, 2026',
+    items: [
+      'New names: Hexhobbyist is now Boredknightly, and Settlers of Oregon is now Omenstead. The game plays the same, and old links still work.',
+      'New mascot: Say hello to the bored knight.',
+      "Omen cards: The optional deck that was called Oregon's Omens is now simply called Omen cards.",
+    ],
+  },
+  {
     date: '2026-02-26',
     dateLabel: 'Feb 26, 2026',
     items: [

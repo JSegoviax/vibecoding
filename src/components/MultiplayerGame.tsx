@@ -844,7 +844,7 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState }: Props) 
     <div className="game-page parchment-page game-page--full-width" style={{ width: '100%', margin: 0, padding: '8px 16px 0', display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <header style={{ flexShrink: 0, padding: '0 16px 12px', borderBottom: '1px solid rgba(42,26,10,0.12)', display: 'flex', alignItems: 'center', position: 'relative' }}>
         <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700, color: 'var(--ink, #2A1A0A)', flexShrink: 0 }}>
-          Settlers of Oregon (Multiplayer){isSpectator && <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--muted)', marginTop: 2 }}>Spectating</span>}
+          Omenstead (Multiplayer){isSpectator && <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--muted)', marginTop: 2 }}>Spectating</span>}
         </h1>
         {bannerEvent && (
           <div

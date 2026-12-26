@@ -7,12 +7,12 @@
  * Pages that are not listed (multiplayer rooms, the lobby) are served with noindex.
  */
 import { LATEST_CHANGELOG_DATE } from '../data/changelog'
-import { SETTLERS_PATH, SITE_NAME } from './games'
+import { FORMER_GAME_NAME, FORMER_SITE_NAME, OMENSTEAD_PATH, SITE_NAME } from './games'
 
-export const SITE_URL = 'https://hexhobbyist.com'
+export const SITE_URL = 'https://boredknightly.com'
 
 const SHARE_IMAGE = `${SITE_URL}/og-image.png`
-const SHARE_IMAGE_ALT = 'Settlers of Oregon, a hex board with forests, fields, mountains and number tokens'
+const SHARE_IMAGE_ALT = 'A bored knight beside Omenstead, a hex board with forests, fields, mountains and number tokens'
 
 export interface PageSeo {
   path: string
@@ -23,46 +23,48 @@ export interface PageSeo {
   jsonLd?: object[]
 }
 
-const SETTLERS_DESCRIPTION =
+const OMENSTEAD_DESCRIPTION =
   'Play a free Catan-style hex board game in your browser, solo against 1 to 3 computer opponents or online with friends. No ads, no download, no sign-up.'
 
 export const PAGES: PageSeo[] = [
   {
     path: '/',
-    title: 'Hexhobbyist: Free Hex Board Games to Play Online',
+    title: 'Boredknightly: Free Board Games to Play Online',
     description:
-      'Free hex strategy board games that run in your browser. Play Settlers of Oregon, a Catan-style game, against the computer or with friends. No ads, no sign-up.',
+      'Bored? Come play a while. Free board games that run in your browser. Play Omenstead, a Catan-style game, against the computer or with friends. No ads, no sign-up.',
     lastmod: '2026-12-26',
     jsonLd: [
       {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
         name: SITE_NAME,
+        alternateName: FORMER_SITE_NAME,
         url: `${SITE_URL}/`,
-        description: 'Free hex-based board games to play in the browser.',
+        description: 'Free board games to play in the browser.',
       },
     ],
   },
   {
     path: '/games',
-    title: 'All Games: Free Browser Board Games | Hexhobbyist',
+    title: 'All Games: Free Browser Board Games | Boredknightly',
     description:
-      'Every game on Hexhobbyist. All of them are free and run in your browser on desktop or mobile, with nothing to install.',
+      'Every game on Boredknightly. All of them are free and run in your browser on desktop or mobile, with nothing to install.',
     lastmod: '2026-12-26',
   },
   {
-    path: SETTLERS_PATH,
-    title: 'Settlers of Oregon: Free Catan-Style Game vs AI or Friends',
-    description: SETTLERS_DESCRIPTION,
+    path: OMENSTEAD_PATH,
+    title: 'Omenstead: Free Catan-Style Game vs AI or Friends',
+    description: OMENSTEAD_DESCRIPTION,
     lastmod: '2026-12-26',
     jsonLd: [
       {
         '@context': 'https://schema.org',
         '@type': ['VideoGame', 'WebApplication'],
-        name: 'Settlers of Oregon',
-        url: `${SITE_URL}${SETTLERS_PATH}`,
+        name: 'Omenstead',
+        alternateName: FORMER_GAME_NAME,
+        url: `${SITE_URL}${OMENSTEAD_PATH}`,
         image: SHARE_IMAGE,
-        description: SETTLERS_DESCRIPTION,
+        description: OMENSTEAD_DESCRIPTION,
         genre: ['Strategy', 'Board game'],
         gamePlatform: 'Web browser',
         applicationCategory: 'GameApplication',
@@ -77,36 +79,36 @@ export const PAGES: PageSeo[] = [
   },
   {
     path: '/how-to-play',
-    title: 'How to Play Settlers of Oregon: Rules, Costs and Omen Cards',
+    title: 'How to Play Omenstead: Rules, Costs and Omen Cards',
     description:
-      'The full rules for Settlers of Oregon: setup, turns, building costs, trading, harbors, the robber, victory points, and what every Omen card does.',
+      'The full rules for Omenstead: setup, turns, building costs, trading, harbors, the robber, victory points, and what every Omen card does.',
     lastmod: '2026-12-26',
   },
   {
     path: '/faq',
-    title: 'Settlers of Oregon FAQ: Players, AI, Multiplayer and Rules',
+    title: 'Omenstead FAQ: Players, AI, Multiplayer and Rules',
     description:
-      'Answers about Settlers of Oregon: how many people can play, how to play against the computer or with friends, whether you need an account, and what it runs on.',
+      'Answers about Omenstead: how many people can play, how to play against the computer or with friends, whether you need an account, and what it runs on.',
     lastmod: '2026-12-26',
   },
   {
     path: '/about',
-    title: 'About Settlers of Oregon: How It Differs From Catan',
+    title: 'About Omenstead: How It Differs From Catan',
     description:
-      'What Settlers of Oregon is, how its rules differ from Catan, and what you get for free: solo play against AI, online games with friends, and Omen cards.',
+      'What Omenstead is, how its rules differ from Catan, and what you get for free: solo play against AI, online games with friends, and Omen cards.',
     lastmod: '2026-12-26',
   },
   {
     path: '/changelog',
-    title: 'Changelog: What Is New in Settlers of Oregon',
-    description: 'Updates to Settlers of Oregon by date: new features, rule changes, art and fixes.',
+    title: 'Changelog: What Is New in Omenstead',
+    description: 'Updates to Omenstead by date: new features, rule changes, art and fixes.',
     lastmod: LATEST_CHANGELOG_DATE,
   },
 ]
 
 export const NOT_FOUND: Omit<PageSeo, 'lastmod'> = {
   path: '/404',
-  title: 'Page not found | Hexhobbyist',
+  title: 'Page not found | Boredknightly',
   description: 'There is no page at this address.',
 }
 
@@ -114,7 +116,7 @@ export const NOT_FOUND: Omit<PageSeo, 'lastmod'> = {
 export const APP_SHELL: Omit<PageSeo, 'lastmod'> = {
   path: '',
   title: SITE_NAME,
-  description: 'Free hex board games in your browser.',
+  description: 'Free board games in your browser.',
 }
 
 export function normalizePath(pathname: string): string {

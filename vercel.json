@@ -1,6 +1,10 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    { "source": "/games/settlers-of-oregon", "destination": "/games/omenstead", "permanent": true },
+    { "source": "/games/settlers-of-oregon/:path*", "destination": "/games/omenstead/:path*", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/games/:path*", "destination": "/app-shell" },
     { "source": "/game/:path*", "destination": "/app-shell" }

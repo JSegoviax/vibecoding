@@ -70,10 +70,10 @@ import type { PlayOmenTargets } from '../game/omens'
 import type { GameState, PlayerId } from '../game/types'
 import { TERRAIN_LABELS } from '../game/terrain'
 import { trackEvent } from '../utils/analytics'
-import { SETTLERS_PATH } from '../config/games'
+import { OMENSTEAD_PATH } from '../config/games'
 import { getPageSeo } from '../config/seo'
 
-const SETTLERS_LOBBY_PATH = `${SETTLERS_PATH}/lobby`
+const LOBBY_PATH = `${OMENSTEAD_PATH}/lobby`
 
 const SINGLE_PLAYER_STORAGE_KEY = 'settlers-sp-game'
 
@@ -125,11 +125,11 @@ export function SettlersGamePage() {
   // SEO: update document title per screen for better discoverability and tabs
   useEffect(() => {
     const titles: Record<StartScreen, string> = {
-      mode: getPageSeo(SETTLERS_PATH)!.title,
-      'ai-count': 'Settlers of Oregon – Play vs AI',
-      colors: 'Settlers of Oregon – Choose Your Color',
-      multiplayer: 'Settlers of Oregon – Multiplayer',
-      game: 'Settlers of Oregon – Game',
+      mode: getPageSeo(OMENSTEAD_PATH)!.title,
+      'ai-count': 'Omenstead – Play vs AI',
+      colors: 'Omenstead – Choose Your Color',
+      multiplayer: 'Omenstead – Multiplayer',
+      game: 'Omenstead – Game',
     }
     document.title = titles[startScreen] ?? titles.mode
   }, [startScreen])
@@ -584,7 +584,7 @@ export function SettlersGamePage() {
               textAlign: 'center',
             }}
           >
-            <h1 style={{ margin: 0, fontSize: 28 }}>Settlers of Oregon</h1>
+            <h1 style={{ margin: 0, fontSize: 28 }}>Omenstead</h1>
             <p style={{ color: 'var(--ink)', opacity: 0.85, margin: 0 }}>Choose game mode</p>
             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center', marginTop: 28 }}>
               <button
@@ -613,7 +613,7 @@ export function SettlersGamePage() {
                 className="mode-btn mode-btn-sage"
                 onClick={() => {
                   trackEvent('multiplayer_clicked', 'navigation', 'mode_select')
-                  navigate(SETTLERS_LOBBY_PATH)
+                  navigate(LOBBY_PATH)
                 }}
                 style={{
                   padding: '16px 32px',
@@ -1305,7 +1305,7 @@ export function SettlersGamePage() {
     <div className="game-page parchment-page game-page--full-width" style={{ width: '100%', margin: 0, padding: '8px 16px 0', display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       {/* Game title (left) and consolidated banner (centered in header) */}
       <header style={{ flexShrink: 0, padding: '0 16px 12px', borderBottom: '1px solid rgba(42,26,10,0.12)', display: 'flex', alignItems: 'center', position: 'relative' }}>
-        <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700, color: 'var(--ink, #2A1A0A)', flexShrink: 0 }}>Settlers of Oregon</h1>
+        <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700, color: 'var(--ink, #2A1A0A)', flexShrink: 0 }}>Omenstead</h1>
         {bannerEvent && (
           <div
             role={bannerEvent.text.includes('stole') || bannerEvent.text.includes('debuff') ? 'alert' : 'status'}

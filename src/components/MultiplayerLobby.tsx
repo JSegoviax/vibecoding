@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { trackEvent } from '../utils/analytics'
-import { settlersGameRoomUrl } from '../config/games'
+import { omensteadRoomUrl } from '../config/games'
 
 const STORAGE_KEY = (gameId: string) => `supabase_game_${gameId}`
 
 function parseGameId(input: string): string | null {
   const trimmed = input.trim()
   if (!trimmed) return null
-  // Match /game/xxx or /games/settlers-of-oregon/game/xxx
-  const match = trimmed.match(/\/(?:games\/settlers-of-oregon\/)?game\/([a-f0-9-]+)(?:\?|$)/i)
+  // Match /game/xxx, /games/omenstead/game/xxx, or a link from before the rename
+  const match = trimmed.match(/\/(?:games\/(?:omenstead|settlers-of-oregon)\/)?game\/([a-f0-9-]+)(?:\?|$)/i)
   if (match) return match[1]
   if (/^[a-f0-9-]{36}$/i.test(trimmed)) return trimmed
   return trimmed
@@ -40,7 +40,7 @@ export function MultiplayerLobby({ onBack }: { onBack: () => void }) {
       if (insertPlayerError) throw insertPlayerError
       localStorage.setItem(STORAGE_KEY(id), JSON.stringify({ playerIndex: 0 }))
       trackEvent('multiplayer_game_created', 'multiplayer', `players_${numPlayers}`)
-      window.location.href = settlersGameRoomUrl(id, true)
+      window.location.href = omensteadRoomUrl(id, true)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to create game')
       setCreating(false)
@@ -55,7 +55,7 @@ export function MultiplayerLobby({ onBack }: { onBack: () => void }) {
     }
     setError(null)
     trackEvent('multiplayer_join_clicked', 'multiplayer', 'join_by_link')
-    window.location.href = settlersGameRoomUrl(id)
+    window.location.href = omensteadRoomUrl(id)
   }
 
   return (
@@ -121,7 +121,7 @@ export function MultiplayerLobby({ onBack }: { onBack: () => void }) {
                 onChange={e => setOregonsOmens(e.target.checked)}
                 style={{ width: 18, height: 18 }}
               />
-              <span>Oregon&apos;s Omens (card variant)</span>
+              <span>Omen cards</span>
             </label>
             <input
               type="text"

@@ -35,7 +35,7 @@ export function HomePage() {
       }}
     >
       <main
-        aria-label="Hexhobbyist – Hex board games"
+        aria-label="Boredknightly – Free board games"
         className="paper-section"
         style={{
           display: 'flex',
@@ -45,7 +45,14 @@ export function HomePage() {
           maxWidth: 640,
         }}
       >
-        <h1 style={{ margin: 0, fontSize: 32, color: 'var(--ink)' }}>
+        <img
+          src="/bored-knight.svg"
+          alt="A bored knight resting its head on one hand"
+          width={176}
+          height={165}
+          style={{ marginBottom: 12 }}
+        />
+        <h1 style={{ margin: 0, fontSize: 'clamp(18px, 5.6vw, 36px)', color: 'var(--ink)' }}>
           <span
             style={{ cursor: 'pointer', userSelect: 'none' }}
             onClick={handleTitleClick}
@@ -53,11 +60,12 @@ export function HomePage() {
             tabIndex={0}
             onKeyDown={(e) => e.key === 'Enter' && handleTitleClick()}
           >
-            {SITE_NAME}
+            {SITE_NAME.slice(0, 5)}
+            <span style={{ color: '#A65F3D' }}>{SITE_NAME.slice(5)}</span>
           </span>
         </h1>
         <p style={{ margin: '8px 0 24px', color: 'var(--ink)', opacity: 0.9, fontSize: 18 }}>
-          Hex-based board games. Free to play in your browser.
+          Bored? Come play a while. Free board games in your browser.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%', maxWidth: 360 }}>
           {visibleGames.map((game) => (
@@ -99,7 +107,7 @@ export function HomePage() {
           )}
         </div>
         <p style={{ margin: '24px 0 0', maxWidth: 440, fontSize: 15, lineHeight: 1.6, color: 'var(--ink)', opacity: 0.9 }}>
-          Settlers of Oregon is a free Catan-style board game set on the Oregon Trail. Play against one to
+          Omenstead is a free Catan-style board game set on the trail west. Play against one to
           three computer opponents, or send friends a link and play together. There are no ads, nothing to
           download and no account to make.
         </p>

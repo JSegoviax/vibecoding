@@ -1,13 +1,18 @@
 /**
- * Hexhobbyist.com games config.
+ * Boredknightly.com games config.
  * Central source for slugs, paths, and metadata.
  */
 
-export const SITE_NAME = 'Hexhobbyist'
+export const SITE_NAME = 'Boredknightly'
+
+/** The site was called this until the rename; kept so people who knew it can still find it */
+export const FORMER_SITE_NAME = 'Hexhobbyist'
+/** Omenstead was called this until the rename */
+export const FORMER_GAME_NAME = 'Settlers of Oregon'
 
 /** Shown wherever a page compares the game with Catan at length */
 export const INDEPENDENCE_NOTICE =
-  'Settlers of Oregon is an independent game. It is not affiliated with or endorsed by Catan GmbH or Catan Studio. CATAN is a trademark of Catan GmbH.'
+  'Omenstead is an independent game. It is not affiliated with or endorsed by Catan GmbH or Catan Studio. CATAN is a trademark of Catan GmbH.'
 
 /** Oregon Capitalist is behind a secret — not shown in games list. Unlock via gesture + password. */
 export const OREGON_CAPITALIST_STORAGE_KEY = 'oc_unlocked'
@@ -16,10 +21,10 @@ export const OREGON_CAPITALIST_PASSWORD =
 
 export const GAMES = [
   {
-    slug: 'settlers-of-oregon',
-    name: 'Settlers of Oregon',
-    description: 'Catan-style hex board game with Oregon Trail theme. Single player vs AI or multiplayer.',
-    path: '/games/settlers-of-oregon',
+    slug: 'omenstead',
+    name: 'Omenstead',
+    description: 'A Catan-style hex board game on the trail west. Play solo against the computer or online with friends.',
+    path: '/games/omenstead',
     isNew: false,
     hidden: false,
   },
@@ -35,13 +40,16 @@ export const GAMES = [
 
 export type GameSlug = (typeof GAMES)[number]['slug']
 
-/** Base path for Settlers of Oregon (used for multiplayer game rooms) */
-export const SETTLERS_PATH = '/games/settlers-of-oregon'
+/** Base path for Omenstead (used for multiplayer game rooms) */
+export const OMENSTEAD_PATH = '/games/omenstead'
 
-/** Full URL for a Settlers multiplayer game room */
-export function settlersGameRoomUrl(gameId: string, host = false): string {
+/** Where the game lived before the rename. Old links and shared room links must keep working. */
+export const FORMER_GAME_PATH = '/games/settlers-of-oregon'
+
+/** Full URL for an Omenstead multiplayer game room */
+export function omensteadRoomUrl(gameId: string, host = false): string {
   const base = typeof window !== 'undefined' ? window.location.origin : ''
-  return `${base}${SETTLERS_PATH}/game/${gameId}${host ? '?host=1' : ''}`
+  return `${base}${OMENSTEAD_PATH}/game/${gameId}${host ? '?host=1' : ''}`
 }
 
 export function getGameBySlug(slug: string) {

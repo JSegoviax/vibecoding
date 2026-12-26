@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { trackEvent } from '../utils/analytics'
-import { SETTLERS_PATH, settlersGameRoomUrl } from '../config/games'
+import { OMENSTEAD_PATH, omensteadRoomUrl } from '../config/games'
 
 const STORAGE_KEY = (gameId: string) => `supabase_game_${gameId}`
 
@@ -103,7 +103,7 @@ export function LobbyBrowserPage() {
 
   useEffect(() => {
     const prev = document.title
-    document.title = 'Settlers of Oregon – Multiplayer Lobby'
+    document.title = 'Omenstead – Multiplayer Lobby'
     return () => { document.title = prev }
   }, [])
 
@@ -162,7 +162,7 @@ export function LobbyBrowserPage() {
       if (insertPlayerError) throw insertPlayerError
       localStorage.setItem(STORAGE_KEY(id), JSON.stringify({ playerIndex: 0 }))
       trackEvent('multiplayer_game_created', 'multiplayer', 'lobby_browser')
-      window.location.href = settlersGameRoomUrl(id, true)
+      window.location.href = omensteadRoomUrl(id, true)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to create game')
       setCreating(false)
@@ -171,7 +171,7 @@ export function LobbyBrowserPage() {
 
   const handleJoin = (gameId: string) => {
     trackEvent('multiplayer_join_clicked', 'multiplayer', 'lobby_browser')
-    navigate(`${SETTLERS_PATH}/game/${gameId}`)
+    navigate(`${OMENSTEAD_PATH}/game/${gameId}`)
   }
 
   const handleQuickJoin = async (numPlayers: 2 | 4) => {
@@ -191,7 +191,7 @@ export function LobbyBrowserPage() {
       if (insertPlayerError) throw insertPlayerError
       localStorage.setItem(STORAGE_KEY(id), JSON.stringify({ playerIndex: 0 }))
       trackEvent('multiplayer_quick_join', 'multiplayer', `${numPlayers}p`)
-      window.location.href = settlersGameRoomUrl(id, true)
+      window.location.href = omensteadRoomUrl(id, true)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to create game')
     } finally {
@@ -200,7 +200,7 @@ export function LobbyBrowserPage() {
   }
 
   const handleSpectate = (gameId: string) => {
-    navigate(`${SETTLERS_PATH}/game/${gameId}`)
+    navigate(`${OMENSTEAD_PATH}/game/${gameId}`)
   }
 
   return (
@@ -368,7 +368,7 @@ export function LobbyBrowserPage() {
                       <td style={{ padding: '12px 16px', color: 'var(--ink)' }}>{hostName}</td>
                       <td style={{ padding: '12px 16px', color: 'var(--ink)' }}>{getPlayersLabel(count, game.num_players)}</td>
                       <td style={{ padding: '12px 16px', color: 'var(--ink)' }}>
-                        {game.oregons_omens ? "Oregon's Omens Expansion" : 'Standard Game'}
+                        {game.oregons_omens ? 'With Omen cards' : 'Standard Game'}
                       </td>
                       <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                         {canJoin ? (
@@ -418,7 +418,7 @@ export function LobbyBrowserPage() {
         </div>
 
         <p style={{ marginTop: 24, fontSize: 14, opacity: 0.7 }}>
-          <Link to={SETTLERS_PATH} style={{ color: 'var(--cta)', textDecoration: 'none' }}>← Back to game</Link>
+          <Link to={OMENSTEAD_PATH} style={{ color: 'var(--cta)', textDecoration: 'none' }}>← Back to game</Link>
         </p>
       </div>
     </div>

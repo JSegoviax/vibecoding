@@ -19,7 +19,7 @@ export function AboutPage() {
     >
       <div className="paper-section" style={{ margin: '0 auto', maxWidth: 720 }}>
         <Link
-          to="/games/settlers-of-oregon"
+          to="/games/omenstead"
           style={{
             display: 'inline-block',
             marginBottom: 24,
@@ -33,10 +33,10 @@ export function AboutPage() {
         </Link>
 
         <h1 style={{ margin: '0 0 8px', fontSize: 28, fontWeight: 'bold', color: 'var(--ink)' }}>
-          About Settlers of Oregon
+          About Omenstead
         </h1>
         <p style={{ margin: '0 0 24px', color: 'var(--ink)', opacity: 0.85, fontSize: 15 }}>
-          A free Catan-style board game you can play in your browser, set on the Oregon Trail.
+          A free Catan-style board game you can play in your browser, set on the trail west.
         </p>
 
         <section style={sectionStyle}>
@@ -45,7 +45,7 @@ export function AboutPage() {
             <li>Solo games against one, two or three computer opponents who trade with you</li>
             <li>Online games for two to four players, joined by a link</li>
             <li>A new board every game, with 19 hexes and harbors around the coast</li>
-            <li>Oregon&apos;s Omens, an optional deck of 31 different cards</li>
+            <li>Omen cards, an optional deck of 31 different cards</li>
             <li>No ads, no sign-up and nothing to download</li>
           </ul>
         </section>
@@ -69,7 +69,7 @@ export function AboutPage() {
         <section style={sectionStyle}>
           <h2 style={h2Style}>Who makes it?</h2>
           <p style={pStyle}>
-            Hexhobbyist is an independent site for free hex board games. Updates are listed in the <Link to="/changelog" style={{ color: 'var(--cta)' }}>changelog</Link>.
+            Boredknightly is an independent site for free board games. It used to be called Hexhobbyist, and Omenstead used to be called Settlers of Oregon. Updates are listed in the <Link to="/changelog" style={{ color: 'var(--cta)' }}>changelog</Link>.
           </p>
         </section>
 
@@ -78,7 +78,7 @@ export function AboutPage() {
         </p>
 
         <p style={{ marginTop: 32, color: 'var(--ink)', opacity: 0.8, fontSize: 14 }}>
-          <Link to="/games/settlers-of-oregon" style={{ color: 'var(--cta)', textDecoration: 'none' }}>← Back to game</Link>
+          <Link to="/games/omenstead" style={{ color: 'var(--cta)', textDecoration: 'none' }}>← Back to game</Link>
         </p>
       </div>
     </div>

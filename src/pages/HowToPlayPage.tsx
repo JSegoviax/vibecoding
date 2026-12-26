@@ -20,7 +20,7 @@ export function HowToPlayPage() {
     >
       <div className="paper-section" style={{ margin: '0 auto' }}>
         <Link
-          to="/games/settlers-of-oregon"
+          to="/games/omenstead"
           style={{
             display: 'inline-block',
             marginBottom: 24,
@@ -32,7 +32,7 @@ export function HowToPlayPage() {
         >
           ← Back to game
         </Link>
-        <h1 style={{ margin: '0 0 8px', fontSize: 28, fontWeight: 'bold' }}>How to play Settlers of Oregon</h1>
+        <h1 style={{ margin: '0 0 8px', fontSize: 28, fontWeight: 'bold' }}>How to play Omenstead</h1>
         <p style={{ margin: '0 0 32px', color: 'var(--ink)', opacity: 0.85, fontSize: 15 }}>
           The full rules, with every Omen card. The same rules open from the Game Guide button while you play.
         </p>
@@ -86,12 +86,12 @@ export function HowToPlayPage() {
             <li>Settlement: 1 VP</li>
             <li>City: 2 VP</li>
             <li>Longest Road (at least 6 connected roads): 2 VP</li>
-            <li>Omen Hand (5+ Omen cards purchased, Oregon&apos;s Omens only): 2 VP</li>
+            <li>Omen Hand (5+ Omen cards purchased, with Omen cards on): 2 VP</li>
           </ul>
         </section>
 
         <section style={sectionStyle}>
-          <h2 style={h2Style}>Oregon's Omens (optional)</h2>
+          <h2 style={h2Style}>Omen cards (optional)</h2>
           <p style={pStyle}>
             When enabled, you can spend 1 Wheat, 1 Sheep, and 1 Ore to draw an Omen card. Cards can give one-time bonuses (e.g. cheaper builds, extra resources) or temporary effects. Some cards help you; others are debuffs. The first player to have <strong>purchased</strong> 5 or more Omen cards earns the Omen Hand award (2 VP).
           </p>
@@ -119,7 +119,7 @@ export function HowToPlayPage() {
         </section>
 
         <p style={{ marginTop: 32, color: 'var(--ink)', opacity: 0.8, fontSize: 14 }}>
-          <Link to="/games/settlers-of-oregon" style={{ color: 'var(--cta)', textDecoration: 'none' }}>← Back to game</Link>
+          <Link to="/games/omenstead" style={{ color: 'var(--cta)', textDecoration: 'none' }}>← Back to game</Link>
         </p>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { settlersGameRoomUrl, SETTLERS_PATH } from '../config/games'
+import { omensteadRoomUrl, OMENSTEAD_PATH } from '../config/games'
 import { createInitialState } from '../game/state'
 import { MultiplayerGame } from './MultiplayerGame'
 import { trackEvent } from '../utils/analytics'
@@ -57,7 +57,7 @@ export function GameRoom({ gameId }: { gameId: string }) {
   // SEO: set document title for multiplayer /game/:id route
   useEffect(() => {
     const prev = document.title
-    document.title = game?.phase === 'lobby' ? 'Settlers of Oregon – Game Lobby' : 'Settlers of Oregon – Game'
+    document.title = game?.phase === 'lobby' ? 'Omenstead – Game Lobby' : 'Omenstead – Game'
     return () => { document.title = prev }
   }, [game?.phase])
 
@@ -208,7 +208,7 @@ export function GameRoom({ gameId }: { gameId: string }) {
     await fetchGame()
   }
 
-  const shareUrl = settlersGameRoomUrl(gameId)
+  const shareUrl = omensteadRoomUrl(gameId)
 
   const copyLink = () => {
     trackEvent('multiplayer_link_copied', 'multiplayer', 'share_link')
@@ -228,7 +228,7 @@ export function GameRoom({ gameId }: { gameId: string }) {
       <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24, background: 'linear-gradient(180deg, rgb(26, 31, 46) 0%, rgb(45, 55, 72) 100%)', color: 'var(--text)' }}>
         <h1 style={{ margin: 0, fontSize: 24 }}>Game not found</h1>
         <p style={{ color: 'var(--muted)', margin: 0 }}>{error}</p>
-        <a href={SETTLERS_PATH} style={{ color: 'var(--accent)', fontWeight: 'bold' }}>Back to game</a>
+        <a href={OMENSTEAD_PATH} style={{ color: 'var(--accent)', fontWeight: 'bold' }}>Back to game</a>
       </div>
     )
   }
@@ -278,7 +278,7 @@ export function GameRoom({ gameId }: { gameId: string }) {
       </div>
 
       <div style={{ background: 'var(--surface)', borderRadius: 12, padding: 20, minWidth: 280 }}>
-        {game.oregons_omens && <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>Oregon&apos;s Omens: Yes</div>}
+        {game.oregons_omens && <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>Omen cards: Yes</div>}
         <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12, color: 'var(--text)' }}>Players ({players.length}/{game.num_players})</div>
         <ul style={{ margin: 0, paddingLeft: 20 }}>
           {players.map(p => (

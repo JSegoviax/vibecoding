@@ -13,7 +13,7 @@
   --p2: #1e88e5;
   --p3: #43a047;
   --p4: #fb8c00;
-  /* Oregon Trail homepage palette */
+  /* Parchment homepage palette */
   --parchment-bg: #F6EEE3;
   --parchment-section: #EEE7D7;
   --ink: #2A1A0A;
@@ -130,7 +130,7 @@ body:not(.no-grain-overlay)::before {
   z-index: 9999;
 }
 
-/* Homepage: Oregon Trail weathered paper section */
+/* Homepage: weathered paper section */
 .paper-section {
   background-color: var(--parchment-bg);
   padding: 40px;
@@ -186,7 +186,7 @@ body:not(.no-grain-overlay)::before {
   color: #fff !important;
 }
 
-/* FAQ / How to Play: same Oregon Trail palette and serif headings */
+/* FAQ / How to Play: same parchment palette and serif headings */
 .parchment-page h1,
 .parchment-page h2 {
   color: var(--ink);
@@ -195,7 +195,7 @@ body:not(.no-grain-overlay)::before {
   letter-spacing: 2px;
 }
 
-/* Game page: Oregon Trail parchment palette */
+/* Game page: parchment palette */
 .game-page.parchment-page {
   background: var(--parchment-bg, #F6EEE3);
   min-height: 100vh;

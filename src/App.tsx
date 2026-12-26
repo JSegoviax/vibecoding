@@ -4,7 +4,7 @@ import { HomePage } from './pages/HomePage'
 import { GamesIndexPage } from './pages/GamesIndexPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RouteHead } from './components/RouteHead'
-import { SETTLERS_PATH } from './config/games'
+import { FORMER_GAME_PATH, OMENSTEAD_PATH } from './config/games'
 
 const SettlersGamePage = lazy(() =>
   import('./pages/SettlersGamePage').then((m) => ({ default: m.SettlersGamePage }))
@@ -50,7 +50,12 @@ function RedirectLegacyGame() {
   const { gameId } = useParams<{ gameId: string }>()
   const { search } = useLocation()
   if (!gameId) return <Navigate to="/" replace />
-  return <Navigate to={`${SETTLERS_PATH}/game/${gameId}${search}`} replace />
+  return <Navigate to={`${OMENSTEAD_PATH}/game/${gameId}${search}`} replace />
+}
+
+function RedirectFormerPath() {
+  const { pathname, search } = useLocation()
+  return <Navigate to={`${pathname.replace(FORMER_GAME_PATH, OMENSTEAD_PATH)}${search}`} replace />
 }
 
 function GameRoomWrapper() {
@@ -65,7 +70,7 @@ function BodyClassEffect() {
   useEffect(() => {
     const isGamePage =
       pathname.startsWith('/games/oregon-capitalist') ||
-      pathname.startsWith('/games/settlers-of-oregon')
+      pathname.startsWith(OMENSTEAD_PATH)
     const isOregonCapitalist = pathname.startsWith('/games/oregon-capitalist')
     document.body.classList.toggle('no-grain-overlay', isGamePage)
     document.body.classList.toggle('oregon-capitalist-active', isOregonCapitalist)
@@ -85,7 +90,7 @@ export function AppRoutes() {
         <Route path="/" element={<HomePage />} />
         <Route path="/games" element={<GamesIndexPage />} />
         <Route
-          path="/games/settlers-of-oregon"
+          path={OMENSTEAD_PATH}
           element={
             <Suspense fallback={fallback}>
               <SettlersGamePage />
@@ -93,7 +98,7 @@ export function AppRoutes() {
           }
         />
         <Route
-          path="/games/settlers-of-oregon/lobby"
+          path={`${OMENSTEAD_PATH}/lobby`}
           element={
             <Suspense fallback={fallback}>
               <LobbyBrowserPage />
@@ -101,7 +106,7 @@ export function AppRoutes() {
           }
         />
         <Route
-          path="/games/settlers-of-oregon/game/:gameId"
+          path={`${OMENSTEAD_PATH}/game/:gameId`}
           element={
             <Suspense fallback={fallback}>
               <GameRoomWrapper />
@@ -148,7 +153,9 @@ export function AppRoutes() {
             </Suspense>
           }
         />
-        {/* Backward compat: /game/:id → /games/settlers-of-oregon/game/:id */}
+        {/* Links from before the rename. vercel.json also redirects them, so this covers local runs. */}
+        <Route path={`${FORMER_GAME_PATH}/*`} element={<RedirectFormerPath />} />
+        {/* Backward compat: /game/:id → /games/omenstead/game/:id */}
         <Route path="/game/:gameId" element={<RedirectLegacyGame />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
