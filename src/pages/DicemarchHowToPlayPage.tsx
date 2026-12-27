@@ -1,9 +1,13 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { DICEMARCH_PATH } from '../config/games'
 import { CARD_RULES, listHtml, RULES } from '../dicemarch/rules.js'
 import '../dicemarch/dicemarch.css'
 
 export function DicemarchHowToPlayPage() {
+  // Arriving from the link under the game would otherwise start halfway down
+  useEffect(() => window.scrollTo(0, 0), [])
+
   return (
     <main className="dm" style={{ minHeight: '100vh' }}>
       <article className="about" style={{ minHeight: '100vh', borderTop: 0 }}>

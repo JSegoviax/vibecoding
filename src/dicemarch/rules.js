@@ -15,6 +15,13 @@ export const RULES = [
   { icon: L.cardSvg('levy'), title: 'Win a land, draw a card.', text: `You get one card a turn at most, and can hold ${HAND_MAX}.` },
   { icon: L.starSvg(true), title: `Most points after ${SETUP.rounds} rounds wins.`, text: `Lands are ${POINTS.land}, towns ${POINTS.town} more, the crown ${POINTS.crown} more and each rival you knock out ${POINTS.rival}. You move first, which is harder, so you start with ${SETUP.start[0]} points and ${L.SIDES[1].name} with ${SETUP.start[1]}.` },
 ];
+// Enough to start with. The rest is behind the question mark, and the game says what each roll means as it comes.
+export const FIRST_RULES = [
+  { icon: L.flagSvg(0), title: 'Place your troops', text: 'on your blue lands. More lands and towns bring more troops each turn.' },
+  { icon: L.dieSvg(5), title: `Attack up to ${SETUP.marches} times a turn.`, text: 'You see your chance before you roll. The higher die wins each pair, and a tie goes to the defender.' },
+  { icon: water, title: 'Dotted borders can be crossed.', text: 'Water can’t.' },
+  { icon: L.starSvg(true), title: `Most points after ${SETUP.rounds} rounds wins.`, text: 'Lands, towns and the crown all score.' },
+];
 export const CARD_RULES = Object.entries(CARDS).map(([id, c]) => ({ icon: L.cardSvg(id), title: c.name + '.', text: c.text }));
 
 export const listHtml = (rules) => `<ul class="how">${rules.map((r) => `<li>${r.icon}<p><b>${r.title}</b> ${r.text}</p></li>`).join('')}</ul>`;

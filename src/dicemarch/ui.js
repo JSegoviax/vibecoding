@@ -11,7 +11,7 @@ import { LEVELS, rivalTurn } from './minds.js';
 import { readsWell } from './shape.js';
 import * as G from './game.js';
 import * as L from './look.js';
-import { CARD_RULES, listHtml, RULES } from './rules.js';
+import { CARD_RULES, FIRST_RULES, listHtml, RULES } from './rules.js';
 import { PAGE } from './page.js';
 
 // Starts the game inside `root` and returns what the page needs to stop it again.
@@ -480,7 +480,12 @@ export function start(root, opts = {}) {
     if (view === 'play') drawPlay();
     else ({ table: drawTable, badges: drawBadges, rules: drawRules })[view]();
   }
-  const show = (v) => { view = v; closeDialogs(); draw(); if (!opts.fast) win.scrollTo(0, 0); };
+  // On a short phone the map and the buttons don't fit under the header, so the page moves down to them.
+  function frame() {
+    const over = view === 'play' ? $('play').getBoundingClientRect().bottom + win.scrollY - win.innerHeight : 0;
+    win.scrollTo(0, Math.max(0, Math.min(over, 130)));
+  }
+  const show = (v) => { view = v; closeDialogs(); draw(); if (!opts.fast) frame(); };
   function askFree() {
     closeDialogs();
     $('free').innerHTML = `<div class="pop"><h2>New free island</h2><p>Play as many as you like. How strong should your rivals be?</p>${Object.entries(LEVELS).map(([n, l]) => `<button class="btn" data-level="${n}">${l}</button>`).join('')}<button class="btn" data-do="close">Not now</button></div>`;
@@ -518,7 +523,7 @@ export function start(root, opts = {}) {
     again: () => { open(game.kind === 'day' ? daily(true) : free(game.n, game.level)); show('play'); },
     name: () => { profile.name = pickName(); store.write('profile', profile); draw(); },
     sound: () => { profile.sound = !profile.sound; store.write('profile', profile); draw(); sound.play('add'); },
-    begin: () => { store.write('met', true); closeDialogs(); },
+    begin: () => { store.write('met', true); closeDialogs(); if (!opts.fast) frame(); },
     share: (b) => {
       const total = score(s, YOU).total, text = shareText(total, G.starsFor(total, houseNow()));
       const say = (t) => { b.textContent = t; };
@@ -555,8 +560,9 @@ export function start(root, opts = {}) {
   resume();
   // Closed during the last moments of a game: it still counts.
   if (s.over && !game.counted) finish(); else draw();
+  if (!opts.fast) frame();
   if (!store.read('met', false)) {
-    $('how').innerHTML = `<div class="pop"><h2>Take the island</h2>${listHtml(RULES)}<button class="btn go" data-do="begin">Start playing</button></div>`;
+    $('how').innerHTML = `<div class="pop"><h2>Take the island</h2>${listHtml(FIRST_RULES)}<p class="note">The question mark at the top has every rule.</p><button class="btn go" data-do="begin">Start playing</button></div>`;
     openDialog('how');
   }
   return { stop, get state() { return s; }, get game() { return game; }, get busy() { return busy; }, tapLand, endTurn, DO, show, store };
