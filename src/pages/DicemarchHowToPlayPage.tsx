@@ -6,7 +6,9 @@ import '../dicemarch/dicemarch.css'
 
 export function DicemarchHowToPlayPage() {
   // Arriving from the link under the game would otherwise start halfway down
-  useEffect(() => window.scrollTo(0, 0), [])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
 
   return (
     <main className="dm" style={{ minHeight: '100vh' }}>
