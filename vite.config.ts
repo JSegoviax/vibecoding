@@ -9,4 +9,6 @@ export default defineConfig(({ command }) => ({
   define: {
     __UNLISTED_GAMES__: JSON.stringify(command === 'serve' || process.env.VERCEL_ENV === 'preview'),
   },
+  // scripts/prerender.mjs reads this to find each page's own files, then removes it
+  build: { manifest: true },
 }))

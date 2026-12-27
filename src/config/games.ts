@@ -22,12 +22,22 @@ export const GAMES = [
     path: '/games/omenstead',
     isNew: false,
   },
+  {
+    slug: 'dicemarch',
+    name: 'Dicemarch',
+    description: 'A Risk-style battle for an island, with a new one every day. Play solo against two computer rivals.',
+    path: '/games/dicemarch',
+    isNew: true,
+  },
 ] as const
 
 export type GameSlug = (typeof GAMES)[number]['slug']
 
 /** Base path for Omenstead (used for multiplayer game rooms) */
 export const OMENSTEAD_PATH = '/games/omenstead'
+
+/** Base path for Dicemarch, the daily conquest game */
+export const DICEMARCH_PATH = '/games/dicemarch'
 
 /** Where the game lived before the rename. Old links and shared room links must keep working. */
 export const FORMER_GAME_PATH = '/games/settlers-of-oregon'

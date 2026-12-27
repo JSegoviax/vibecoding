@@ -4,13 +4,19 @@ import { HomePage } from './pages/HomePage'
 import { GamesIndexPage } from './pages/GamesIndexPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RouteHead } from './components/RouteHead'
-import { FORMER_GAME_PATH, OMENSTEAD_PATH } from './config/games'
+import { DICEMARCH_PATH, FORMER_GAME_PATH, OMENSTEAD_PATH } from './config/games'
 
 const SettlersGamePage = lazy(() =>
   import('./pages/SettlersGamePage').then((m) => ({ default: m.SettlersGamePage }))
 )
 const LobbyBrowserPage = lazy(() =>
   import('./pages/LobbyBrowserPage').then((m) => ({ default: m.LobbyBrowserPage }))
+)
+const DicemarchPage = lazy(() =>
+  import('./pages/DicemarchPage').then((m) => ({ default: m.DicemarchPage }))
+)
+const DicemarchHowToPlayPage = lazy(() =>
+  import('./pages/DicemarchHowToPlayPage').then((m) => ({ default: m.DicemarchHowToPlayPage }))
 )
 const OregonCapitalistPage = __UNLISTED_GAMES__
   ? lazy(() =>
@@ -71,7 +77,8 @@ function BodyClassEffect() {
   const { pathname } = useLocation()
   useEffect(() => {
     const isUnlistedGame = __UNLISTED_GAMES__ && pathname.startsWith('/games/oregon-capitalist')
-    const isGamePage = isUnlistedGame || pathname.startsWith(OMENSTEAD_PATH)
+    const isGamePage =
+      isUnlistedGame || pathname.startsWith(OMENSTEAD_PATH) || pathname.startsWith(DICEMARCH_PATH)
     document.body.classList.toggle('no-grain-overlay', isGamePage)
     return () => {
       document.body.classList.remove('no-grain-overlay')
@@ -109,6 +116,22 @@ export function AppRoutes() {
           element={
             <Suspense fallback={fallback}>
               <GameRoomWrapper />
+            </Suspense>
+          }
+        />
+        <Route
+          path={DICEMARCH_PATH}
+          element={
+            <Suspense fallback={fallback}>
+              <DicemarchPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path={`${DICEMARCH_PATH}/how-to-play`}
+          element={
+            <Suspense fallback={fallback}>
+              <DicemarchHowToPlayPage />
             </Suspense>
           }
         />

@@ -20,6 +20,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    date: '2026-12-27',
+    dateLabel: 'Dec 27, 2026',
+    items: [
+      'New game: Dicemarch, a Risk-style battle for an island against two computer rivals. There is a new island every day, the same one for everyone, with streaks, badges and as many free islands as you like.',
+    ],
+  },
+  {
     date: '2026-12-26',
     dateLabel: 'Dec 26, 2026',
     items: [

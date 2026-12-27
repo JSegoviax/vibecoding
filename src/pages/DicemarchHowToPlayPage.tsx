@@ -1,0 +1,69 @@
+import { Link } from 'react-router-dom'
+import { DICEMARCH_PATH } from '../config/games'
+import { CARD_RULES, listHtml, RULES } from '../dicemarch/rules.js'
+import '../dicemarch/dicemarch.css'
+
+export function DicemarchHowToPlayPage() {
+  return (
+    <main className="dm" style={{ minHeight: '100vh' }}>
+      <article className="about" style={{ minHeight: '100vh', borderTop: 0 }}>
+        <Link to={DICEMARCH_PATH}>← Back to the game</Link>
+        <h1 style={{ marginTop: 22 }}>How to play Dicemarch</h1>
+        <p>
+          You have eight rounds to take as much of the island as you can from two computer rivals. These are the
+          same rules that open from the question mark while you play.
+        </p>
+        <img
+          className="shot"
+          src="/dicemarch-board.png"
+          width={1200}
+          height={900}
+          alt="A Dicemarch island at night. Blue, red and gold troops face each other across dotted borders."
+        />
+
+        <h2>Your turn</h2>
+        <div dangerouslySetInnerHTML={{ __html: listHtml(RULES) }} />
+
+        <h2>One roll, step by step</h2>
+        <p>
+          You attack a hill. You roll 6, 4 and 2. Its defender rolls three dice instead of two and gets 5, 4 and 3,
+          but only the best two count.
+        </p>
+        <p>
+          Your 6 meets their 5, so they lose a troop. Your 4 meets their 4, and ties go to the defender, so you lose
+          one. Now you choose whether to roll again or stop.
+        </p>
+
+        <h2>The cards</h2>
+        <div dangerouslySetInnerHTML={{ __html: listHtml(CARD_RULES) }} />
+
+        <h2>Days, streaks and scores</h2>
+        <p>
+          Everyone gets the same island each day. Your first try goes on your score table, next to three house
+          players who took your seat on the same island. They are the computer, and each one you match or beat is
+          worth a star.
+        </p>
+        <p>
+          Finish a daily island on days in a row to build a streak. If you miss a day, a rest day covers it by
+          itself. You start with one, and every seven days in a row earns another, up to three.
+        </p>
+
+        <h2>Three things worth knowing early</h2>
+        <p>
+          <strong>The crown pays twice.</strong> It brings two more troops each turn, and it’s worth ten points at
+          the end.
+        </p>
+        <p>
+          <strong>Stopping is a move.</strong> When an attack goes badly, keep the troops you have left and use them
+          to hold your ground.
+        </p>
+        <p>
+          <strong>Troops behind the lines do nothing.</strong> Use your one move each turn to bring them to a border.
+        </p>
+        <Link className="play-now" to={DICEMARCH_PATH}>
+          Play today’s island
+        </Link>
+      </article>
+    </main>
+  )
+}
