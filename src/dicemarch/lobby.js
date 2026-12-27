@@ -96,7 +96,11 @@ export function startOnline(root, opts) {
     if (next.started) { catchUp(); return; }
     draw();
   }
-  async function look() { try { got(await api.look(code, keys.get(code), 0)); } catch { if (!view) { trouble = REST; draw(); } } }
+  // An answer asked for before you had a seat here says you have none, so it's dropped.
+  async function look() {
+    const asked = code, key = keys.get(asked);
+    try { const next = await api.look(asked, key, 0); if (code === asked && keys.get(asked) === key) got(next); } catch { if (!view) { trouble = REST; draw(); } }
+  }
   async function wait() {
     const mine = code;
     if (opts.line && !line) line = opts.line(code, look);
