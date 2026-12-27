@@ -24,6 +24,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     dateLabel: 'Dec 27, 2026',
     items: [
       'New game: Dicemarch, a Risk-style battle for an island against two computer rivals. There is a new island every day, the same one for everyone, plus death matches, two sets of rules, streaks and badges.',
+      'New homepage: Every game is now a box on the bored knight’s shelf. Play solo takes you straight to picking your Omenstead opponents.',
     ],
   },
   {

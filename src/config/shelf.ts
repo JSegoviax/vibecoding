@@ -53,7 +53,7 @@ const BOXES: Record<string, ShelfBox> = {
     line: 'Roll dice, take land, hold the island. A new map every day. Solo against two rivals.',
     actions: [{ label: 'Play today’s island', to: '' }],
     about:
-      'A Risk-style battle for an island, fought with dice. Each day brings a new island, the same one for every player. Muster troops, pick your battles and outscore your two rivals over eight rounds.',
+      'A Risk-style battle for an island, fought with dice. Each day brings a new island, the same one for every player, and eight rounds to outscore two rivals. For a longer fight, play a death match, by Classic rules or by Omen rules, where every card has a power.',
     rules: '/games/dicemarch/how-to-play',
     pitch: 'a daily Risk-style battle',
   },

@@ -47,7 +47,7 @@ export const PAGES: PageSeo[] = [
     path: '/',
     title: 'Boredknightly: Free Board Games to Play Online',
     description: homeDescription(),
-    lastmod: '2026-12-26',
+    lastmod: '2026-12-27',
     jsonLd: [
       {
         '@context': 'https://schema.org',
