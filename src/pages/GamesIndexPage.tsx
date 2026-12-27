@@ -37,7 +37,7 @@ export function GamesIndexPage() {
         </Link>
         <h1 style={{ margin: 0, fontSize: 28, color: 'var(--ink)' }}>Games</h1>
         <p style={{ margin: '8px 0 24px', color: 'var(--ink)', opacity: 0.85 }}>
-          Hex-based board games. Click a game to play.
+          Free board games. Pick one to play.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {getVisibleGames().map((game) => (
