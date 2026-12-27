@@ -130,11 +130,16 @@ export function applyRollOrderRoll(state: GameState, playerIndex: number, diceSu
 
 import { AVAILABLE_COLORS } from '../components/ColorSelection'
 
+/** What a seat is called, by who plays it */
+export function seatName(id: number, isAI: boolean): string {
+  return isAI ? `Player ${id} (AI)` : `Player ${id}`
+}
+
 function createPlayer(id: PlayerId, colorId: string, isAI: boolean = false): Player {
   const color = AVAILABLE_COLORS.find(c => c.id === colorId) || AVAILABLE_COLORS[0]
   return {
     id,
-    name: isAI ? `Player ${id} (AI)` : `Player ${id}`,
+    name: seatName(id, isAI),
     ...(isAI && { isAI: true }),
     color: color.hexColor,
     colorId: color.id,
@@ -150,7 +155,7 @@ function createPlayer(id: PlayerId, colorId: string, isAI: boolean = false): Pla
 export function createInitialState(
   numPlayers: 2 | 3 | 4,
   selectedColors?: string[],
-  options?: { multiplayer?: boolean; oregonsOmens?: boolean; humanCount?: number }
+  options?: { multiplayer?: boolean; oregonsOmens?: boolean; humanSeats?: number[] }
 ): GameState {
   const hexes = createBoard()
   const { vertices, edges } = buildTopology(hexes)
@@ -169,16 +174,14 @@ export function createInitialState(
 
   const players: Player[] = []
   const isMultiplayer = options?.multiplayer === true
-  const humanCount = options?.humanCount
+  /** Seats (0-based) that people took; the computer plays the rest */
+  const humanSeats = isMultiplayer ? options?.humanSeats : undefined
 
   if (selectedColors && selectedColors.length > 0) {
-    // humanCount (multiplayer with bots): first humanCount players are human, rest AI
-    const effectiveHumanCount =
-      humanCount != null && isMultiplayer ? Math.min(humanCount, selectedColors.length) : null
     for (let i = 0; i < selectedColors.length; i++) {
       const isAI =
-        effectiveHumanCount != null
-          ? i >= effectiveHumanCount
+        humanSeats != null
+          ? !humanSeats.includes(i)
           : !isMultiplayer && numPlayers === 2 && i === 1
       players.push(createPlayer((i + 1) as PlayerId, selectedColors[i], isAI))
     }
@@ -188,7 +191,7 @@ export function createInitialState(
       for (let i = players.length; i < numPlayers; i++) {
         const randomColor = availableForAI[Math.floor(Math.random() * availableForAI.length)]
         if (randomColor) {
-          const isAI = effectiveHumanCount != null ? i >= (effectiveHumanCount ?? 0) : !isMultiplayer
+          const isAI = humanSeats != null ? !humanSeats.includes(i) : !isMultiplayer
           players.push(createPlayer((i + 1) as PlayerId, randomColor.id, isAI))
           usedColorIds.add(randomColor.id)
         }

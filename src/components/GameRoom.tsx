@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { omensteadRoomUrl, OMENSTEAD_PATH } from '../config/games'
+import { toVersion } from '../lib/gameSync'
 import { createInitialState } from '../game/state'
 import { MultiplayerGame } from './MultiplayerGame'
 import { trackEvent } from '../utils/analytics'
@@ -53,6 +54,11 @@ export function GameRoom({ gameId }: { gameId: string }) {
   const [joining, setJoining] = useState(false)
   const [starting, setStarting] = useState(false)
   const [joinNickname, setJoinNickname] = useState('')
+  const gameRef = useRef<GameRow | null>(null)
+  /** The list of players was read again after the start, so it is complete */
+  const [playersComplete, setPlayersComplete] = useState(false)
+  /** No such game, so there is no point in asking again */
+  const [missing, setMissing] = useState(false)
 
   // SEO: set document title for multiplayer /game/:id route
   useEffect(() => {
@@ -68,22 +74,28 @@ export function GameRoom({ gameId }: { gameId: string }) {
       .eq('id', gameId)
       .single()
     if (e) {
-      setError(e.message)
-      setGame(null)
+      // A dropped connection keeps the game that is already on screen
+      if (!gameRef.current) {
+        setError(e.message)
+        setMissing(e.code === 'PGRST116' || e.code === '22P02')
+      }
       return
     }
+    gameRef.current = data as GameRow
     setGame(data as GameRow)
     setError(null)
   }
 
-  const fetchPlayers = async () => {
+  const fetchPlayers = async (): Promise<GamePlayerRow[] | null> => {
     const { data, error: e } = await supabase
       .from('game_players')
       .select('*')
       .eq('game_id', gameId)
       .order('player_index')
-    if (e) return
-    setPlayers((data as GamePlayerRow[]) ?? [])
+    if (e) return null
+    const rows = (data as GamePlayerRow[]) ?? []
+    setPlayers(rows)
+    return rows
   }
 
   useEffect(() => {
@@ -110,14 +122,36 @@ export function GameRoom({ gameId }: { gameId: string }) {
     window.history.replaceState(null, '', clean)
   }, [gameId])
 
-  // In lobby: if we have 2+ players and we think we're Player 1 but this tab has no host sessionStorage, we're likely a second tab that stole localStorage — clear so we show "Join as: Player 2". Never clear when only 1 player (that single player is the host, even in a new tab).
+  // In lobby: if we have 2+ players and we think we're Player 1 but this tab has no host sessionStorage, we may be a second tab that stole localStorage. Then clear, so we show "Join as: Player 2". Ask first whether the host's own tab is open: if it isn't, this is the host coming back through the link, and losing the seat would leave everyone waiting for Player 1.
   const twoPlayersAndWeClaimZero = players.length >= 2 && myPlayerIndex === 0
   useEffect(() => {
     if (!game || game.phase !== 'lobby' || !twoPlayersAndWeClaimZero) return
     if (typeof window !== 'undefined' && sessionStorage.getItem(HOST_KEY(gameId))) return
-    setMyPlayerIndex(null)
-    localStorage.removeItem(STORAGE_KEY(gameId))
+    if (typeof BroadcastChannel === 'undefined') return
+    const line = new BroadcastChannel(HOST_KEY(gameId))
+    const keepSeat = setTimeout(() => sessionStorage.setItem(HOST_KEY(gameId), '1'), 1000)
+    line.onmessage = e => {
+      if (e.data !== 'host-here') return
+      clearTimeout(keepSeat)
+      setMyPlayerIndex(null)
+      localStorage.removeItem(STORAGE_KEY(gameId))
+    }
+    line.postMessage('host?')
+    return () => {
+      clearTimeout(keepSeat)
+      line.close()
+    }
   }, [game?.phase, gameId, twoPlayersAndWeClaimZero])
+
+  // The host's own tab answers other tabs of this browser
+  useEffect(() => {
+    if (myPlayerIndex !== 0 || typeof BroadcastChannel === 'undefined') return
+    const line = new BroadcastChannel(HOST_KEY(gameId))
+    line.onmessage = e => {
+      if (e.data === 'host?' && sessionStorage.getItem(HOST_KEY(gameId))) line.postMessage('host-here')
+    }
+    return () => line.close()
+  }, [gameId, myPlayerIndex])
 
   // Realtime: when another player joins (or game starts), refresh so host sees updates
   useEffect(() => {
@@ -144,7 +178,8 @@ export function GameRoom({ gameId }: { gameId: string }) {
           filter: `id=eq.${gameId}`,
         },
         () => {
-          fetchGame()
+          // Once it has started, MultiplayerGame keeps the game itself up to date
+          if (gameRef.current?.phase === 'lobby') fetchGame()
         }
       )
       .subscribe()
@@ -153,18 +188,44 @@ export function GameRoom({ gameId }: { gameId: string }) {
     }
   }, [gameId])
 
-  // Polling fallback: refresh player list every 3s while in lobby (in case Realtime isn't enabled)
+  // Polling fallback: refresh player list every 3s while in lobby (in case Realtime isn't enabled), or until the game has loaded
   useEffect(() => {
-    if (!game || game.phase !== 'lobby') return
+    if (missing || (game && game.phase !== 'lobby')) return
     const interval = setInterval(() => {
       fetchPlayers()
       fetchGame()
     }, 3000)
     return () => clearInterval(interval)
-  }, [gameId, game?.phase])
+  }, [gameId, game?.phase, missing])
+
+  // Once the game has started: who took a seat, asked again until there is an answer
+  const started = game != null && game.phase !== 'lobby'
+  useEffect(() => {
+    if (!started) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let stopped = false
+    const ask = async () => {
+      const rows = await fetchPlayers()
+      if (stopped) return
+      if (rows) setPlayersComplete(true)
+      else timer = setTimeout(ask, 3000)
+    }
+    ask()
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }, [gameId, started])
 
   const joinSeat = async (playerIndex: number) => {
     setJoining(true)
+    setError(null)
+    const { data: now } = await supabase.from('games').select('phase').eq('id', gameId).single()
+    if (now && now.phase !== 'lobby') {
+      setJoining(false)
+      await fetchGame()
+      return
+    }
     const { error: e } = await supabase.from('game_players').insert({
       game_id: gameId,
       player_index: playerIndex,
@@ -172,7 +233,8 @@ export function GameRoom({ gameId }: { gameId: string }) {
     })
     setJoining(false)
     if (e) {
-      setError(e.message)
+      setError(e.code === '23505' ? 'Someone just took that seat. Pick another one.' : e.message)
+      await fetchPlayers()
       return
     }
     localStorage.setItem(STORAGE_KEY(gameId), JSON.stringify({ playerIndex }))
@@ -186,10 +248,12 @@ export function GameRoom({ gameId }: { gameId: string }) {
     setStarting(true)
     const numPlayers = game.num_players as 2 | 3 | 4
     const colors = defaultColors.slice(0, numPlayers)
+    // Someone may have sat down since the list on screen was read
+    const seated = (await fetchPlayers()) ?? players
     const state = createInitialState(numPlayers, [...colors], {
       multiplayer: true,
       oregonsOmens: game.oregons_omens ?? false,
-      humanCount: players.length,
+      humanSeats: seated.map(p => p.player_index),
     })
     const { error: e } = await supabase
       .from('games')
@@ -199,6 +263,8 @@ export function GameRoom({ gameId }: { gameId: string }) {
         updated_at: new Date().toISOString(),
       })
       .eq('id', gameId)
+      // Two people can press Start at the same time; only the first one counts
+      .eq('phase', 'lobby')
     setStarting(false)
     if (e) {
       setError(e.message)
@@ -241,6 +307,8 @@ export function GameRoom({ gameId }: { gameId: string }) {
         gameId={gameId}
         myPlayerIndex={myPlayerIndex ?? -1}
         initialState={{ ...game.state, setupPendingVertexId: game.state.setupPendingVertexId ?? null }}
+        initialVersion={toVersion(game.updated_at)}
+        humanSeats={playersComplete ? players.map(p => p.player_index) : null}
       />
     )
   }

@@ -18,14 +18,16 @@ This project uses **two Supabase tables** for Settlers of Oregon multiplayer: `g
 | `state`       | jsonb     | Full `GameState` (hexes, vertices, edges, players, dice, etc.). `null` in lobby; set when someone starts the game. |
 | `oregons_omens` | boolean | Whether Oregon’s Omens is enabled. Set at create time. |
 | `created_at`  | timestamptz | When the game was created. |
-| `updated_at`  | timestamptz | Last update (e.g. when `state` or `phase` changes). |
+| `updated_at`  | timestamptz | Last update, and the game's **version**: a save only counts if this still is what the move was made from. |
 
 **How it’s used:**
 
 - **Create game (MultiplayerLobby):** `INSERT` one row with `phase: 'lobby'`, `state: null`, `num_players`, `oregons_omens`. Creator is also added to `game_players` as player 0 and redirected to the game room.
 - **Lobby (GameRoom):** `SELECT *` by `id` to show game info (phase, num_players, oregons_omens). Realtime subscription on `games` for this `id` (on UPDATE) to refetch when the game starts.
 - **Start game (GameRoom):** When a player clicks “Start game”, client builds initial state with `createInitialState(...)` and `UPDATE`s the row: `phase: 'setup'`, `state: <initial state>`, `updated_at`. No separate “start game” API.
-- **During play (MultiplayerGame):** Client that moves updates the same row: `UPDATE games SET state = <new state>, updated_at = ... WHERE id = :gameId`. All other clients receive the new `state` via Realtime and set their local game state to it.
+- **During play (`src/lib/gameSync.ts`):** Client that moves updates the same row: `UPDATE games SET state = <new state>, updated_at = <later time> WHERE id = :gameId AND updated_at = <the time it moved from>`. If someone else saved first, no row matches, the move is dropped and the client takes the newer game. A save that fails is tried again until it gets through. All other clients receive the new `state` via Realtime; a light check of `updated_at` every 12 seconds (every 3 without Realtime) covers for updates that never arrive.
+- **Computer's seats (`src/game/computerTurn.ts`):** Each step is worked out from the saved game alone. The browser of the person in the lowest seat takes the steps; if none comes for about 4 seconds, the next person's browser takes over. Two at once is harmless, because only one save can follow another.
+- **End:** The save that wins the game also sets `phase: 'ended'`, which takes it off the public list.
 
 So: **`games`** = one row per game; **`state`** is the single source of truth for the board, players, and turn.
 
@@ -50,7 +52,7 @@ Unique on `(game_id, player_index)` so each seat can be taken only once.
 - **Create game (MultiplayerLobby):** After inserting the `games` row, creator is added with `INSERT` into `game_players` for that `game_id`, `player_index: 0`, `nickname: 'Player 1'`.
 - **Lobby (GameRoom):** `SELECT * FROM game_players WHERE game_id = :gameId ORDER BY player_index` to show “Players (1/2)” and the list of who’s in. Realtime subscription on `game_players` with `game_id=eq.:gameId` so when someone joins, the list refreshes (and “Start game” can appear when enough seats are filled).
 - **Join (GameRoom):** User picks an empty seat → `INSERT` into `game_players` with that `game_id` and chosen `player_index` (and optional nickname). Local “my player index” is stored in localStorage so the same browser knows who they are on reload.
-- **During play:** The app does **not** read `game_players` again for move logic. “Who am I?” is already known from the lobby (player index). The live board state comes from `games.state` only.
+- **During play:** Read once more after the start: a seat with a row here belongs to a person, and the computer plays the others. “Who am I?” is already known from the lobby (player index). The live board state comes from `games.state` only.
 
 So: **`game_players`** = lobby roster and seat assignment; **`games.state`** = the actual game (pieces, resources, turn).
 
@@ -59,7 +61,7 @@ So: **`game_players`** = lobby roster and seat assignment; **`games.state`** = t
 ## Realtime
 
 - **Lobby:** Subscribe to `postgres_changes` on both `games` (UPDATE) and `game_players` (any event) filtered by this game. Used to refresh game info and player list when someone joins or when the host starts the game.
-- **In-game:** Subscribe to `postgres_changes` on `games` (UPDATE) filtered by this game’s `id`. On each UPDATE, clients take `payload.new.state` and set their local game state so the board and UI stay in sync.
+- **In-game:** Subscribe to `postgres_changes` on `games` (UPDATE) filtered by this game’s `id`. On each UPDATE, clients take `payload.new.state` if its `updated_at` is newer than what they have. Older ones and echoes of their own saves are skipped, since they would undo moves on screen.
 
 Realtime is configured by adding `games` and `game_players` to the `supabase_realtime` publication (see `docs/SUPABASE_SETUP_STEPS.md`).
 

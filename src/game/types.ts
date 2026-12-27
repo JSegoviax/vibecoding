@@ -108,6 +108,8 @@ export interface GameState {
   lastResourceHexIds: string[] | null
   /** Hex ID where the robber is currently located */
   robberHexId: string | null
+  /** Online games: a 7 was rolled and the robber still has to move */
+  robberPending?: boolean
   /** Last robbery: who robbed whom and what resource (for per-viewer message/color) */
   lastRobbery: { robbingPlayerId: PlayerId; targetPlayerId: PlayerId; resource: Terrain | null } | null
   /** Player ID who currently has the longest road (minimum 5 roads) */

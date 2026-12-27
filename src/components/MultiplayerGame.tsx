@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef } from 'react'
-import { supabase } from '../lib/supabase'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { startGameSync } from '../lib/gameSync'
+import type { GameSync } from '../lib/gameSync'
 import { trackEvent } from '../utils/analytics'
 import { HexBoard } from './HexBoard'
 import { ZoomableBoard } from './ZoomableBoard'
@@ -46,7 +47,6 @@ import {
   consumePathfinderEffect,
   canBuildThisTurn,
   roadIgnoresAdjacencyThisTurn,
-  resetPlayerOmensFlagsForNewTurn,
   applyProductionModifiersAfterRoll,
   getEffectiveTradeRate,
   getActiveEffectsForPlayer,
@@ -56,325 +56,131 @@ import {
 } from '../game/omens'
 import type { PlayOmenTargets } from '../game/omens'
 import {
-  runAISetup,
-  runAITurn,
-  runAITrade,
-  runAIRobberMove,
-  runAISelectPlayerToRob,
-  runAIDrawOmen,
-  runAIPlayOmen,
-} from '../game/ai'
-import {
-  appendGameLog,
-  getSetupOrderSequence,
-  getNextPlayerIndex,
-  getFirstPlayerIndex,
-  applyRollOrderRoll,
-} from '../game/state'
+  computerStep,
+  endTurn,
+  finishSetupIfDone,
+  getActingPlayerIndex,
+  isComputersMove,
+  noEvents,
+  withSeats,
+} from '../game/computerTurn'
+import { appendGameLog, applyRollOrderRoll } from '../game/state'
 import type { GameState, PlayerId } from '../game/types'
 import { TERRAIN_LABELS } from '../game/terrain'
-
-function getSetupPlayerIndex(state: GameState): number {
-  const sequence = getSetupOrderSequence(state)
-  return sequence[Math.min(state.setupPlacements, sequence.length - 1)] ?? 0
-}
 
 function normalizeState(s: GameState): GameState {
   return { ...s, setupPendingVertexId: s.setupPendingVertexId ?? null, lastRobbery: s.lastRobbery ?? null, lastOmenBuffPlayed: s.lastOmenBuffPlayed ?? null, lastPantryNegation: s.lastPantryNegation ?? null }
 }
 
-type Props = { gameId: string; myPlayerIndex: number; initialState: GameState }
+type Props = {
+  gameId: string
+  myPlayerIndex: number
+  initialState: GameState
+  /** Version of initialState, from the saved game's updated_at */
+  initialVersion: number
+  /** Seats that people took, once known for certain */
+  humanSeats: number[] | null
+}
 
-export function MultiplayerGame({ gameId, myPlayerIndex, initialState }: Props) {
-  const [game, setGame] = useState<GameState>(() => normalizeState(initialState))
+type RobberMode = { moving: boolean; newHexId: string | null; playersToRob: Set<number> }
+
+/** Pace of the computer's steps */
+const COMPUTER_STEP_MS = 500
+/** How long the other players' browsers wait for a computer's step before taking it over */
+const STAND_IN_MS = 4000
+
+/** After a reload in the middle of a 7, the robber still has to be moved */
+function getRobberMode(state: GameState, myPlayerIndex: number): RobberMode {
+  const mine = state.phase === 'playing' && state.currentPlayerIndex === myPlayerIndex && state.robberPending === true
+  return { moving: mine, newHexId: null, playersToRob: new Set() }
+}
+
+type GameEvents = Pick<GameState, 'lastRobbery' | 'lastOmenDebuffDrawn' | 'lastOmenBuffPlayed' | 'lastPantryNegation'>
+const EVENT_KEYS = ['lastRobbery', 'lastOmenDebuffDrawn', 'lastOmenBuffPlayed', 'lastPantryNegation'] as const
+
+export function MultiplayerGame({ gameId, myPlayerIndex, initialState, initialVersion, humanSeats }: Props) {
+  const [savedGame, setGame] = useState<GameState>(() => normalizeState(initialState))
+  const seats = humanSeats?.join() ?? ''
+  const game = useMemo(() => withSeats(savedGame, seats ? seats.split(',').map(Number) : null), [savedGame, seats])
+  const [saving, setSaving] = useState(false)
+  const [offline, setOffline] = useState(false)
   const [buildMode, setBuildMode] = useState<'road' | 'settlement' | 'city' | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [tradeFormOpen, setTradeFormOpen] = useState(false)
   const [tradeGive, setTradeGive] = useState<'wood' | 'brick' | 'sheep' | 'wheat' | 'ore'>('wood')
   const [tradeGet, setTradeGet] = useState<'wood' | 'brick' | 'sheep' | 'wheat' | 'ore'>('brick')
-  const [robberMode, setRobberMode] = useState<{ moving: boolean; newHexId: string | null; playersToRob: Set<number> }>({ moving: false, newHexId: null, playersToRob: new Set() })
+  const [robberMode, setRobberMode] = useState<RobberMode>(() => getRobberMode(initialState, myPlayerIndex))
   const [omenRobberMode, setOmenRobberMode] = useState<{ cardId: string; step: 'hex' | 'player'; hexId?: string; playersOnHex?: Set<number> } | null>(null)
   const [diceRolling, setDiceRolling] = useState<{ dice1: number; dice2: number } | null>(null)
   const [sidebarTab, setSidebarTab] = useState<'resources' | 'log'>('resources')
   const [dismissedInstruction, setDismissedInstruction] = useState<string | null>(null)
+  /** Messages about what just happened. Each browser closes its own; they aren't part of the saved game. */
+  const [events, setEvents] = useState<Partial<GameEvents>>({})
+  const toldRef = useRef<Record<string, string | null>>(
+    Object.fromEntries(EVENT_KEYS.map(key => [key, initialState[key] ? JSON.stringify(initialState[key]) : null]))
+  )
   const gameWonTrackedRef = useRef(false)
-  const aiRunningRef = useRef(false)
+  const syncRef = useRef<GameSync | null>(null)
+  const gameRef = useRef(game)
+  gameRef.current = game
 
   useEffect(() => {
-    const channel = supabase
-      .channel(`game:${gameId}`)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'games', filter: `id=eq.${gameId}` },
-        (payload) => {
-          const newState = (payload.new as { state: GameState }).state
-          if (newState) setGame(normalizeState(newState))
-        }
-      )
-      .subscribe()
+    const sync = startGameSync(gameId, { state: initialState, version: initialVersion }, {
+      onGame: (state, from) => {
+        // Someone else is playing the computer's seats, so this browser can stand by again
+        if (from === 'others') standingInRef.current = false
+        setGame(normalizeState(state))
+      },
+      onSaving: setSaving,
+      onOffline: setOffline,
+      onRefused: () => {
+        setErrorMessage('That move came too late, because the game had already moved on. This is where it is now.')
+        setBuildMode(null)
+        setTradeFormOpen(false)
+        setDiceRolling(null)
+        setOmenRobberMode(null)
+        setRobberMode({ moving: false, newHexId: null, playersToRob: new Set() })
+      },
+    })
+    syncRef.current = sync
     return () => {
-      supabase.removeChannel(channel)
+      syncRef.current = null
+      sync.stop()
     }
+    // The first state only starts it off; after that the sync brings every change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId])
 
-  // —— AI execution (multiplayer games with bot-filled slots) ——
-  const rollOrderRollerIndex =
-    game.phase === 'roll_order'
-      ? (game.orderTiebreak != null ? (game.orderTiebreak[game.orderTiebreakRollIndex ?? 0] ?? 0) : (game.orderRollIndex ?? 0))
-      : 0
-  const isAIRollOrderTurn = game.phase === 'roll_order' && game.players[rollOrderRollerIndex]?.isAI === true
-  const setupPlayerIndexForAI = getSetupPlayerIndex(game)
-  const setupPendingForAI = game.setupPendingVertexId ?? null
-  const currentPlayerForAI = game.players[game.phase === 'setup' ? setupPlayerIndexForAI : game.currentPlayerIndex]
-  const isAITurn = myPlayerIndex >= 0 && (currentPlayerForAI?.isAI === true)
-  const aiPlayerId = currentPlayerForAI?.id ?? (1 as PlayerId)
-  const numPlayers = game.players.length
-  const winnerForAI = game.players.find(p => p.victoryPoints >= 10)
+  const sendStateUpdate = (nextState: GameState) => syncRef.current?.save(nextState)
 
+  // —— The computer's seats ——
+  // One browser plays them: the first person's. If no step comes from there, the next person's browser
+  // steps in, and so on. Two trying at once does no harm, because only one save can follow another.
+  const standingInRef = useRef(false)
+  const computersMove = isComputersMove(game)
+  const peopleBeforeMe = game.players.filter((p, i) => i < myPlayerIndex && !p.isAI).length
   useEffect(() => {
-    if (!isAIRollOrderTurn || aiRunningRef.current) return
-    aiRunningRef.current = true
+    if (myPlayerIndex < 0 || !computersMove || saving) return
+    const wait = peopleBeforeMe === 0
+      ? COMPUTER_STEP_MS
+      : standingInRef.current ? COMPUTER_STEP_MS * 2 : COMPUTER_STEP_MS + STAND_IN_MS * peopleBeforeMe
     const t = setTimeout(() => {
-      const a = 1 + Math.floor(Math.random() * 6)
-      const b = 1 + Math.floor(Math.random() * 6)
-      const sum = a + b
-      const next = applyRollOrderRoll(game, rollOrderRollerIndex, sum)
-      const withLog = appendGameLog(next, { type: 'roll_order', message: `Player ${rollOrderRollerIndex + 1} rolled ${a} + ${b} = ${sum} for turn order` })
-      sendStateUpdate({ ...withLog, lastDice: [a, b] as [number, number] })
-      aiRunningRef.current = false
-    }, 500)
+      const next = computerStep(gameRef.current)
+      if (!next) return
+      if (peopleBeforeMe > 0) standingInRef.current = true
+      syncRef.current?.save(next, { quiet: true })
+    }, wait)
     return () => clearTimeout(t)
-  }, [isAIRollOrderTurn, game.phase, game.orderRollIndex, game.orderTiebreakRollIndex, rollOrderRollerIndex])
-
-  useEffect(() => {
-    if (!isAITurn || aiRunningRef.current || winnerForAI) return
-    if (game.phase === 'setup' && !setupPendingForAI) {
-      aiRunningRef.current = true
-      const t = setTimeout(() => {
-        try {
-          const { vertexId, edgeId } = runAISetup(game, aiPlayerId)
-          let next: GameState = {
-            ...game,
-            vertices: { ...game.vertices },
-            players: game.players.map(p => ({ ...p, resources: { ...p.resources } })),
-            setupPendingVertexId: vertexId,
-          }
-          next.vertices[vertexId] = { ...next.vertices[vertexId], structure: { player: aiPlayerId, type: 'settlement' } }
-          next.players = game.players.map((p, i) =>
-            i === aiPlayerId - 1 ? { ...p, resources: { ...p.resources }, settlementsLeft: p.settlementsLeft - 1, victoryPoints: p.victoryPoints + 1 } : p
-          )
-          if (game.setupPlacements >= numPlayers) giveInitialResources(next, vertexId)
-          next = { ...next, edges: { ...next.edges }, setupPendingVertexId: null }
-          next.edges[edgeId] = { ...next.edges[edgeId], road: aiPlayerId }
-          next.players = next.players.map((p, i) => (i === aiPlayerId - 1 ? { ...p, roadsLeft: p.roadsLeft - 1 } : p))
-          next.setupPlacements = (next.setupPlacements ?? 0) + 1
-          if (next.setupPlacements >= 2 * numPlayers) {
-            next.phase = 'playing'
-            next.currentPlayerIndex = getFirstPlayerIndex(next)
-          }
-          updateLongestRoad(next)
-          sendStateUpdate(appendGameLog(next, { type: 'setup', message: `Player ${aiPlayerId} placed settlement and road (setup)` }))
-        } catch {
-          // no-op
-        }
-        aiRunningRef.current = false
-      }, 400)
-      return () => clearTimeout(t)
-    }
-    return undefined
-  }, [isAITurn, game.phase, game.setupPlacements, setupPendingForAI, winnerForAI, aiPlayerId, numPlayers])
-
-  useEffect(() => {
-    if (!isAITurn || aiRunningRef.current || winnerForAI || game.phase !== 'playing' || game.lastDice || diceRolling) return
-    aiRunningRef.current = true
-    const t = setTimeout(() => {
-      const a = 1 + Math.floor(Math.random() * 6)
-      const b = 1 + Math.floor(Math.random() * 6)
-      const sum = a + b
-      let next: GameState = {
-        ...game,
-        lastDice: [a, b] as [number, number],
-        players: game.players.map(p => ({ ...p, resources: { ...p.resources } })),
-        lastResourceFlash: null,
-      }
-      if (sum === 7) {
-        next.lastResourceHexIds = []
-      } else {
-        next.lastResourceFlash = distributeResources(next, sum) || null
-        next.lastResourceHexIds = getHexIdsThatProducedResources(next, sum)
-        if (isOmensEnabled(next)) next = applyProductionModifiersAfterRoll(next, sum)
-      }
-      sendStateUpdate(appendGameLog(next, { type: 'dice', message: `Player ${aiPlayerId} rolled ${a} + ${b} = ${sum}` }))
-      aiRunningRef.current = false
-    }, 500)
-    return () => clearTimeout(t)
-  }, [isAITurn, game.phase, game.currentPlayerIndex, game.lastDice, winnerForAI, diceRolling, aiPlayerId])
-
-  useEffect(() => {
-    if (!isAITurn || aiRunningRef.current || winnerForAI || game.phase !== 'playing' || !game.lastDice) return
-    const sum = game.lastDice[0] + game.lastDice[1]
-    if (sum !== 7) return
-    aiRunningRef.current = true
-    const t = setTimeout(() => {
-      try {
-        const hexId = runAIRobberMove(game, aiPlayerId)
-        const targetPlayerId = runAISelectPlayerToRob(game, hexId, aiPlayerId)
-        const next: GameState = {
-          ...game,
-          robberHexId: hexId,
-          players: game.players.map(p => ({ ...p, resources: { ...p.resources } })),
-          lastRobbery: null,
-        }
-        let stolen: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore' | null = null
-        if (targetPlayerId != null) {
-          stolen = stealResource(next, aiPlayerId, targetPlayerId) as 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore' | null
-        }
-        next.lastRobbery = stolen ? { robbingPlayerId: aiPlayerId, targetPlayerId: targetPlayerId as PlayerId, resource: stolen } : null
-        const msg = stolen ? `Player ${aiPlayerId} stole from Player ${targetPlayerId}` : `Player ${aiPlayerId} moved the robber`
-        sendStateUpdate(appendGameLog(next, { type: 'robbery', message: msg }))
-      } catch {
-        // no-op
-      }
-      aiRunningRef.current = false
-    }, 400)
-    return () => clearTimeout(t)
-  }, [isAITurn, game.phase, game.currentPlayerIndex, game.lastDice, game.robberHexId, winnerForAI, aiPlayerId])
-
-  useEffect(() => {
-    if (!isAITurn || aiRunningRef.current || winnerForAI || game.phase !== 'playing' || !game.lastDice) return
-    const sum = game.lastDice[0] + game.lastDice[1]
-    if (sum === 7 && !game.lastRobbery) return
-    if (robberMode.moving || robberMode.newHexId || omenRobberMode) return
-    aiRunningRef.current = true
-    const t = setTimeout(() => {
-      try {
-        let next: GameState = game
-        if (runAIDrawOmen(game, aiPlayerId)) {
-          next = drawOmenCard(game, aiPlayerId)
-          updateOmenHand(next)
-          sendStateUpdate(next)
-          aiRunningRef.current = false
-          return
-        }
-        const playOmen = runAIPlayOmen(game, aiPlayerId)
-        if (playOmen && playOmen.cardId !== 'robbers_regret') {
-          sendStateUpdate(playOmenCard(game, aiPlayerId, playOmen.cardId, playOmen.targets))
-          aiRunningRef.current = false
-          return
-        }
-        const trade = runAITrade(game, aiPlayerId)
-        if (trade) {
-          const p = game.players[game.currentPlayerIndex]
-          if (p && (p.resources[trade.give] || 0) >= 4) {
-            next = {
-              ...game,
-              players: game.players.map((pl, i) => {
-                if (i !== game.currentPlayerIndex) return pl
-                const res = { ...pl.resources }
-                res[trade.give] = Math.max(0, (res[trade.give] || 0) - 4)
-                res[trade.get] = (res[trade.get] || 0) + 1
-                return { ...pl, resources: res }
-              }),
-            }
-            sendStateUpdate(next)
-            aiRunningRef.current = false
-            return
-          }
-        }
-        const decision = runAITurn(game, aiPlayerId)
-        if (decision.action === 'end') {
-          const nextIndex = (game.currentPlayerIndex + 1) % game.players.length
-          next = { ...game, currentPlayerIndex: nextIndex, lastDice: null, lastResourceFlash: null }
-          if (isOmensEnabled(next)) next = resetPlayerOmensFlagsForNewTurn(next, nextIndex)
-          sendStateUpdate(appendGameLog(next, { type: 'turn', message: `Turn: Player ${nextIndex + 1}'s turn` }))
-        } else if (decision.action === 'settlement' && 'vertexId' in decision) {
-          const vid = decision.vertexId
-          const cost = isOmensEnabled(game) ? getEffectiveBuildCost(game, aiPlayerId, 'settlement') : getBuildCost('settlement')
-          next = { ...game, vertices: { ...game.vertices } }
-          next.vertices[vid] = { ...next.vertices[vid], structure: { player: aiPlayerId, type: 'settlement' } }
-          next.players = game.players.map((p, i) => {
-            if (i !== aiPlayerId - 1) return p
-            const res = { ...p.resources }
-            for (const [t, n] of Object.entries(cost)) {
-              if (n != null && n > 0) (res as Record<string, number>)[t] = Math.max(0, ((res as Record<string, number>)[t] || 0) - (n as number))
-            }
-            return { ...p, resources: res, settlementsLeft: p.settlementsLeft - 1, victoryPoints: p.victoryPoints + 1 }
-          })
-          if (isOmensEnabled(next)) next = consumeCostEffectAfterBuild(next, aiPlayerId, 'settlement')
-          if (isOmensEnabled(next)) next = consumeFreeBuildEffect(next, aiPlayerId, 'settlement')
-          sendStateUpdate(appendGameLog(next, { type: 'build', message: `Player ${aiPlayerId} built a settlement` }))
-        } else if (decision.action === 'city' && 'vertexId' in decision) {
-          const vid = decision.vertexId
-          const cost = isOmensEnabled(game) ? getEffectiveBuildCost(game, aiPlayerId, 'city') : getBuildCost('city')
-          next = { ...game, vertices: { ...game.vertices } }
-          const v = next.vertices[vid]
-          if (v?.structure) {
-            next.vertices[vid] = { ...v, structure: { player: aiPlayerId, type: 'city' } }
-            next.players = game.players.map((p, i) => {
-              if (i !== aiPlayerId - 1) return p
-              const res = { ...p.resources }
-              for (const [t, n] of Object.entries(cost)) {
-                if (n != null && n > 0) (res as Record<string, number>)[t] = Math.max(0, ((res as Record<string, number>)[t] || 0) - (n as number))
-              }
-              return { ...p, resources: res, citiesLeft: p.citiesLeft - 1, victoryPoints: p.victoryPoints + 1 }
-            })
-            if (isOmensEnabled(next)) next = consumeFreeBuildEffect(next, aiPlayerId, 'city')
-            sendStateUpdate(appendGameLog(next, { type: 'build', message: `Player ${aiPlayerId} built a city` }))
-          }
-        } else if (decision.action === 'road' && 'edgeId' in decision) {
-          const eid = decision.edgeId
-          const roadCost = isOmensEnabled(game) ? getEffectiveBuildCost(game, aiPlayerId, 'road') : getBuildCost('road')
-          next = { ...game, edges: { ...game.edges } }
-          next.edges[eid] = { ...next.edges[eid], road: aiPlayerId }
-          next.players = game.players.map((p, i) => {
-            if (i !== aiPlayerId - 1) return p
-            const res = { ...p.resources }
-            for (const [t, n] of Object.entries(roadCost)) {
-              if (n != null && n > 0) (res as Record<string, number>)[t] = Math.max(0, ((res as Record<string, number>)[t] || 0) - (n as number))
-            }
-            return { ...p, resources: res, roadsLeft: p.roadsLeft - 1 }
-          })
-          if (isOmensEnabled(next)) next = consumeCostEffectAfterBuild(next, aiPlayerId, 'road')
-          if (isOmensEnabled(next)) next = consumeFreeBuildEffect(next, aiPlayerId, 'road')
-          if (isOmensEnabled(game) && roadIgnoresAdjacencyThisTurn(game, aiPlayerId)) next = consumePathfinderEffect(next, aiPlayerId)
-          updateLongestRoad(next)
-          sendStateUpdate(appendGameLog(next, { type: 'build', message: `Player ${aiPlayerId} built a road` }))
-        }
-      } catch {
-        // no-op
-      }
-      aiRunningRef.current = false
-    }, 500)
-    return () => clearTimeout(t)
-  }, [isAITurn, game.phase, game.currentPlayerIndex, game.lastDice, game.lastRobbery, winnerForAI, robberMode.moving, robberMode.newHexId, omenRobberMode, aiPlayerId])
-
-  const sendStateUpdate = async (nextState: GameState) => {
-    setGame(nextState)
-    await supabase
-      .from('games')
-      .update({ state: nextState, updated_at: new Date().toISOString() })
-      .eq('id', gameId)
-  }
+  }, [game, computersMove, saving, myPlayerIndex, peopleBeforeMe])
 
   const isSpectator = myPlayerIndex < 0
   const n = game.players.length
-  const rollOrderCurrentPlayerIndex =
-    game.phase === 'roll_order'
-      ? (game.orderTiebreak != null
-          ? (game.orderTiebreak[game.orderTiebreakRollIndex ?? 0] ?? 0)
-          : (game.orderRollIndex ?? 0))
-      : 0
-  const setupPlayerIndex = getSetupPlayerIndex(game)
-  const currentPlayer =
-    game.phase === 'roll_order'
-      ? game.players[rollOrderCurrentPlayerIndex]
-      : game.players[game.phase === 'setup' ? setupPlayerIndex : game.currentPlayerIndex]
+  const actingPlayerIndex = getActingPlayerIndex(game)
+  const rollOrderCurrentPlayerIndex = game.phase === 'roll_order' ? actingPlayerIndex : 0
+  const setupPlayerIndex = game.phase === 'setup' ? actingPlayerIndex : 0
+  const currentPlayer = game.players[actingPlayerIndex]
   const playerId = currentPlayer?.id ?? 1
-  const isMyTurn =
-    !isSpectator &&
-    (game.phase === 'roll_order'
-      ? rollOrderCurrentPlayerIndex === myPlayerIndex
-      : (game.phase === 'setup' ? setupPlayerIndex : game.currentPlayerIndex) === myPlayerIndex)
+  const isMyTurn = !isSpectator && actingPlayerIndex === myPlayerIndex
   const winner = game.players.find(p => p.victoryPoints >= 10)
   const setupPendingVertexId = game.setupPendingVertexId ?? null
   const isSetupRoad = game.phase === 'setup' && setupPendingVertexId != null
@@ -496,10 +302,7 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState }: Props) 
       next.edges[eid] = { ...next.edges[eid], road: playerId }
       next.players = game.players.map((p, i) => i === playerId - 1 ? { ...p, roadsLeft: p.roadsLeft - 1 } : p)
       next.setupPlacements = (next.setupPlacements || 0) + 1
-      if (next.setupPlacements >= 2 * n) {
-        next.phase = 'playing'
-        next.currentPlayerIndex = getFirstPlayerIndex(next)
-      }
+      finishSetupIfDone(next)
       updateLongestRoad(next)
       sendStateUpdate(appendGameLog(next, { type: 'setup', message: `Player ${playerId} placed road (setup)` }))
       return
@@ -547,7 +350,7 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState }: Props) 
   }
 
   const handleRoll = () => {
-    if (!isMyTurn) return
+    if (!isMyTurn || game.lastDice || diceRolling) return
     const a = 1 + Math.floor(Math.random() * 6)
     const b = 1 + Math.floor(Math.random() * 6)
     trackEvent('dice_roll_started', 'gameplay', 'multiplayer')
@@ -560,11 +363,16 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState }: Props) 
     const sum = dice1 + dice2
     trackEvent('dice_rolled', 'gameplay', `sum_${sum}`, sum)
     setDiceRolling(null)
+    // The dice took a few seconds, so start from the game as it is now
+    const current = gameRef.current
+    if (getActingPlayerIndex(current) !== myPlayerIndex || current.lastDice) return
     let next: GameState = {
-      ...game,
+      ...current,
+      ...noEvents,
       lastDice: [dice1, dice2] as [number, number],
-      players: game.players.map(p => ({ ...p, resources: { ...p.resources } })),
+      players: current.players.map(p => ({ ...p, resources: { ...p.resources } })),
       lastResourceFlash: null,
+      robberPending: sum === 7,
     }
     if (sum === 7) {
       setBuildMode(null)
@@ -618,7 +426,7 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState }: Props) 
     } else {
       trackEvent('robber_moved', 'gameplay', 'multiplayer')
       setBuildMode(null)
-      const next: GameState = { ...game, robberHexId: hexId }
+      const next: GameState = { ...game, robberHexId: hexId, robberPending: false }
       sendStateUpdate(appendGameLog(next, { type: 'robbery', message: `Player ${playerId} moved the robber` }))
       setRobberMode({ moving: false, newHexId: null, playersToRob: new Set() })
       setErrorMessage(null)
@@ -631,6 +439,7 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState }: Props) 
     const next: GameState = {
       ...game,
       robberHexId: robberMode.newHexId,
+      robberPending: false,
       players: game.players.map(p => ({ ...p, resources: { ...p.resources } })),
       lastRobbery: null,
     }
@@ -647,15 +456,7 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState }: Props) 
   const handleEndTurn = () => {
     if (!isMyTurn) return
     trackEvent('end_turn', 'gameplay', 'multiplayer')
-    const nextIndex = getNextPlayerIndex(game)
-    let next: GameState = {
-      ...game,
-      currentPlayerIndex: nextIndex,
-      lastDice: null,
-      lastResourceFlash: null,
-    }
-    if (isOmensEnabled(next)) next = resetPlayerOmensFlagsForNewTurn(next, nextIndex)
-    sendStateUpdate(appendGameLog(next, { type: 'turn', message: `Turn: Player ${nextIndex + 1}'s turn` }))
+    sendStateUpdate(endTurn(game))
     setBuildMode(null)
     setTradeFormOpen(false)
     setRobberMode({ moving: false, newHexId: null, playersToRob: new Set() })
@@ -707,28 +508,28 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState }: Props) 
     }
   }, [winner])
 
+  // Keep a copy of each new event to show, since the next roll clears it from the game
+  useEffect(() => {
+    const fresh: Partial<GameEvents> = {}
+    for (const key of EVENT_KEYS) {
+      const told = game[key] ? JSON.stringify(game[key]) : null
+      if (told && told !== toldRef.current[key]) Object.assign(fresh, { [key]: game[key] })
+      toldRef.current[key] = told
+    }
+    if (Object.keys(fresh).length > 0) setEvents(shown => ({ ...shown, ...fresh }))
+  }, [game])
+
   // Auto-dismiss game toasts after 5s so they fade away
   const toastAutoDismissMs = 5000
   useEffect(() => {
-    if (!game) return
-    const hasToast = (game.lastOmenDebuffDrawn && game.lastOmenDebuffDrawn.playerId === playerId) ||
-      (game.lastOmenBuffPlayed && game.lastOmenBuffPlayed.playerId === playerId) ||
-      (game.lastPantryNegation && game.lastPantryNegation.playerId === playerId) ||
-      game.lastRobbery ||
-      !!errorMessage
-    if (!hasToast) return
+    if (!errorMessage && !EVENT_KEYS.some(key => events[key])) return
     const t = setTimeout(() => {
-      const next = { ...game }
-      let changed = false
-      if (game.lastOmenDebuffDrawn && game.lastOmenDebuffDrawn.playerId === playerId) { next.lastOmenDebuffDrawn = null; changed = true }
-      if (game.lastOmenBuffPlayed && game.lastOmenBuffPlayed.playerId === playerId) { next.lastOmenBuffPlayed = null; changed = true }
-      if (game.lastPantryNegation && game.lastPantryNegation.playerId === playerId) { next.lastPantryNegation = null; changed = true }
-      if (game.lastRobbery) { next.lastRobbery = null; changed = true }
-      if (changed) sendStateUpdate(next)
+      setEvents({})
       setErrorMessage(null)
     }, toastAutoDismissMs)
     return () => clearTimeout(t)
-  }, [game?.lastOmenDebuffDrawn, game?.lastOmenBuffPlayed, game?.lastPantryNegation, game?.lastRobbery, errorMessage, playerId])
+  }, [events, errorMessage])
+  const dismissEvent = (key: (typeof EVENT_KEYS)[number]) => setEvents(shown => ({ ...shown, [key]: null }))
 
   const currentInstruction =
     game.phase === 'roll_order'
@@ -746,27 +547,29 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState }: Props) 
   const showInstruction = currentInstruction != null && currentInstruction !== dismissedInstruction
   const viewerId = (game.players[myPlayerIndex]?.id ?? (myPlayerIndex + 1)) as PlayerId
 
-  const bannerEvent = (game.lastOmenDebuffDrawn && game.lastOmenDebuffDrawn.playerId === playerId)
+  const bannerEvent = offline
+    ? { text: 'Your connection dropped. Trying again…', style: { background: '#FFFBF0', border: '1px solid rgba(42,26,10,0.2)', color: '#2A1A0A' }, onDismiss: () => setOffline(false) }
+    : (events.lastOmenDebuffDrawn && events.lastOmenDebuffDrawn.playerId === viewerId)
     ? (() => {
-        const d = game.lastOmenDebuffDrawn!
+        const d = events.lastOmenDebuffDrawn!
         const counts: Record<string, number> = {}
         for (const t of d.lostResources ?? []) { counts[t] = (counts[t] ?? 0) + 1 }
         const lostStr = Object.keys(counts).length ? ` You lost: ${Object.entries(counts).map(([t, n]) => n === 1 ? TERRAIN_LABELS[t as keyof typeof TERRAIN_LABELS] : `${n} ${TERRAIN_LABELS[t as keyof typeof TERRAIN_LABELS]}`).join(', ')}` : ''
-        return { text: `You drew a debuff: ${getOmenCardName(d.cardId)} — ${getOmenCardEffectText(d.cardId)}${lostStr}`, style: { background: 'rgba(254, 226, 226, 1)', border: '1px solid rgba(185, 28, 28, 0.6)', color: '#7f1d1d' }, onDismiss: () => sendStateUpdate({ ...game, lastOmenDebuffDrawn: null }) }
+        return { text: `You drew a debuff: ${getOmenCardName(d.cardId)} — ${getOmenCardEffectText(d.cardId)}${lostStr}`, style: { background: 'rgba(254, 226, 226, 1)', border: '1px solid rgba(185, 28, 28, 0.6)', color: '#7f1d1d' }, onDismiss: () => dismissEvent('lastOmenDebuffDrawn') }
       })()
-    : (game.lastOmenBuffPlayed && game.lastOmenBuffPlayed.playerId === playerId)
+    : (events.lastOmenBuffPlayed && events.lastOmenBuffPlayed.playerId === viewerId)
     ? (() => {
-        const b = game.lastOmenBuffPlayed!
+        const b = events.lastOmenBuffPlayed!
         const counts: Record<string, number> = {}
         for (const t of b.resourcesGained) { counts[t] = (counts[t] ?? 0) + 1 }
         const list = Object.entries(counts).map(([t, n]) => n === 1 ? TERRAIN_LABELS[t as keyof typeof TERRAIN_LABELS] : `${n} ${TERRAIN_LABELS[t as keyof typeof TERRAIN_LABELS]}`).join(', ')
-        return { text: `${getOmenCardName(b.cardId)}: you collected ${list}`, style: { background: 'rgba(220, 252, 231, 1)', border: '1px solid rgba(22, 163, 74, 0.6)', color: '#14532d' }, onDismiss: () => sendStateUpdate({ ...game, lastOmenBuffPlayed: null }) }
+        return { text: `${getOmenCardName(b.cardId)}: you collected ${list}`, style: { background: 'rgba(220, 252, 231, 1)', border: '1px solid rgba(22, 163, 74, 0.6)', color: '#14532d' }, onDismiss: () => dismissEvent('lastOmenBuffPlayed') }
       })()
-    : (game.lastPantryNegation && game.lastPantryNegation.playerId === playerId)
-    ? { text: `Well-Stocked Pantry negated ${getOmenCardName(game.lastPantryNegation.negatedCardId)} — no resources lost.`, style: { background: 'rgba(220, 252, 231, 1)', border: '1px solid rgba(22, 163, 74, 0.6)', color: '#14532d' }, onDismiss: () => sendStateUpdate({ ...game, lastPantryNegation: null }) }
-    : (game.lastRobbery || errorMessage)
+    : (events.lastPantryNegation && events.lastPantryNegation.playerId === viewerId)
+    ? { text: `Well-Stocked Pantry negated ${getOmenCardName(events.lastPantryNegation.negatedCardId)} — no resources lost.`, style: { background: 'rgba(220, 252, 231, 1)', border: '1px solid rgba(22, 163, 74, 0.6)', color: '#14532d' }, onDismiss: () => dismissEvent('lastPantryNegation') }
+    : (events.lastRobbery || errorMessage)
     ? (() => {
-        const r = game.lastRobbery
+        const r = events.lastRobbery
         const isRobber = r && r.robbingPlayerId === viewerId
         const isVictim = r && r.targetPlayerId === viewerId
         const resourceLabel = r?.resource ? TERRAIN_LABELS[r.resource] : ''
@@ -778,7 +581,7 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState }: Props) 
             : isVictim ? { background: 'rgba(254, 226, 226, 1)', border: '1px solid rgba(185, 28, 28, 0.6)', color: '#7f1d1d' } as const
             : { background: '#FFFBF0', border: '1px solid rgba(42,26,10,0.2)', color: '#2A1A0A' } as const)
           : { background: 'rgba(254, 226, 226, 1)', border: '1px solid rgba(185, 28, 28, 0.6)', color: '#7f1d1d' } as const
-        return { text, style, onDismiss: () => { setErrorMessage(null); if (!isSpectator && game.lastRobbery) sendStateUpdate({ ...game, lastRobbery: null }) } }
+        return { text, style, onDismiss: () => { setErrorMessage(null); dismissEvent('lastRobbery') } }
       })()
     : showInstruction && currentInstruction
     ? { text: currentInstruction, style: { background: '#FFFBF0', border: '1px solid rgba(42,26,10,0.2)', color: '#2A1A0A' }, onDismiss: () => setDismissedInstruction(currentInstruction) }
@@ -812,6 +615,7 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState }: Props) 
               {game.lastDice[0]} + {game.lastDice[1]} = {game.lastDice[0] + game.lastDice[1]}
             </p>
           )}
+          {offline && <p role="status" style={{ margin: '0 0 12px', fontSize: 14, color: 'var(--ink)' }}>Your connection dropped. Trying again…</p>}
           {isMyTurn ? (
             <button
               type="button"
