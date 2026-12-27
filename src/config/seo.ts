@@ -12,8 +12,15 @@ import { DICEMARCH_PATH, FORMER_GAME_NAME, FORMER_SITE_NAME, OMENSTEAD_PATH, SIT
 
 export const SITE_URL = 'https://boredknightly.com'
 
-const SHARE_IMAGE = `${SITE_URL}/og-image.png`
-const SHARE_IMAGE_ALT = 'A bored knight beside Omenstead, a hex board with forests, fields, mountains and number tokens'
+/** The picture shown when someone shares a link. Pages about one game name their own below. */
+const SITE_IMAGE = {
+  url: `${SITE_URL}/boredknightly-share.png`,
+  alt: 'A bored knight on a shelf beside two game boxes, Omenstead and Dicemarch',
+}
+const OMENSTEAD_IMAGE = {
+  url: `${SITE_URL}/og-image.png`,
+  alt: 'A bored knight beside Omenstead, a hex board with forests, fields, mountains and number tokens',
+}
 
 export interface PageSeo {
   path: string
@@ -79,6 +86,7 @@ export const PAGES: PageSeo[] = [
   },
   {
     path: OMENSTEAD_PATH,
+    image: OMENSTEAD_IMAGE,
     title: 'Omenstead: Free Catan-Style Game vs AI or Friends',
     description: OMENSTEAD_DESCRIPTION,
     lastmod: '2026-12-26',
@@ -89,7 +97,7 @@ export const PAGES: PageSeo[] = [
         name: 'Omenstead',
         alternateName: FORMER_GAME_NAME,
         url: `${SITE_URL}${OMENSTEAD_PATH}`,
-        image: SHARE_IMAGE,
+        image: OMENSTEAD_IMAGE.url,
         description: OMENSTEAD_DESCRIPTION,
         genre: ['Strategy', 'Board game'],
         gamePlatform: 'Web browser',
@@ -141,6 +149,7 @@ export const PAGES: PageSeo[] = [
   },
   {
     path: '/how-to-play',
+    image: OMENSTEAD_IMAGE,
     title: 'How to Play Omenstead: Rules, Costs and Omen Cards',
     description:
       'The full rules for Omenstead: setup, turns, building costs, trading, harbors, the robber, victory points, and what every Omen card does.',
@@ -148,6 +157,7 @@ export const PAGES: PageSeo[] = [
   },
   {
     path: '/faq',
+    image: OMENSTEAD_IMAGE,
     title: 'Omenstead FAQ: Players, AI, Multiplayer and Rules',
     description:
       'Answers about Omenstead: how many people can play, how to play against the computer or with friends, whether you need an account, and what it runs on.',
@@ -155,6 +165,7 @@ export const PAGES: PageSeo[] = [
   },
   {
     path: '/about',
+    image: OMENSTEAD_IMAGE,
     title: 'About Omenstead: How It Differs From Catan',
     description:
       'What Omenstead is, how its rules differ from Catan, and what you get for free: solo play against AI, online games with friends, and Omen cards.',
@@ -176,6 +187,7 @@ export const NOT_FOUND: Omit<PageSeo, 'lastmod'> = {
 
 /** Game rooms, the lobby and anything else that is not in PAGES. */
 export const APP_SHELL: Omit<PageSeo, 'lastmod'> = {
+  image: OMENSTEAD_IMAGE,
   path: '',
   title: SITE_NAME,
   description: 'Free board games in your browser.',
@@ -197,7 +209,7 @@ const escapeHtml = (s: string) =>
 export function headHtml(page: Omit<PageSeo, 'lastmod'>, indexable: boolean): string {
   const title = escapeHtml(page.title)
   const description = escapeHtml(page.description)
-  const image = page.image ?? { url: SHARE_IMAGE, alt: SHARE_IMAGE_ALT }
+  const image = page.image ?? SITE_IMAGE
   const tags = [`<title>${title}</title>`, `<meta name="description" content="${description}" />`]
   if (indexable) {
     const url = `${SITE_URL}${page.path}`
