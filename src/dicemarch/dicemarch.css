@@ -1010,6 +1010,8 @@
 /* The page behind the game, so nothing pale shows when a phone bounces past the end. */
 body.dm-night {
   background: #10141f;
+  /* Not hidden: that would make the body scroll on its own, and the buttons couldn't stick to the screen */
+  overflow-x: clip;
 }
 /* The other pages keep a margin around the edge. The map needs all of a phone's width. */
 body.dm-night #root {
