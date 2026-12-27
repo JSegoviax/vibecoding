@@ -417,7 +417,7 @@ export function start(root, opts = {}) {
   function cardWords(i) {
     const c = s.hands[YOU][i], info = s.map.rules.cards[kindOf(c)], l = landOf(c), power = powerOf(i);
     const land = l === null ? '' : s.owner[l] === YOU ? 'It names the lit land, which is yours: ' + TRADE.land + ' extra troops there if you trade it in.' : 'It names the lit land. Own that when you trade it in and ' + TRADE.land + ' extra troops go there.';
-    return power ? info.name + ': ' + info.text + ' Tap it again to use it.\n' + (l === null || !s.map.rules.lands ? '' : 'Traded in, it brings ' + TRADE.land + ' extra to the lit land' + (s.owner[l] === YOU ? ', which is yours.' : ' if you own it.')) : info.name + '. ' + (info.text ? info.text + ' ' : '') + land;
+    return power ? info.name + ': ' + info.text + ' Tap it again to use it.' + (l === null ? '' : s.owner[l] === YOU ? '\nIts land is lit, and yours: +' + TRADE.land + ' there if you trade it in.' : ' Its land is lit.') : info.name + '. ' + (info.text ? info.text + ' ' : '') + land;
   }
   function tradeWords() {
     if (note) return note;
@@ -553,8 +553,9 @@ export function start(root, opts = {}) {
   }
   function draw() {
     const v = viewStreak(read().streak, today());
-    const how = game.map.rules === OMEN ? 'Omen' : 'Classic';
-    $('sub').textContent = (game.kind === 'day' ? 'Day ' + G.dayNumber(game.day) : game.map.death ? 'Death match' : 'Free') + ' · ' + how + ' · round ' + s.round + (s.map.death ? '' : '/' + s.map.rounds);
+    // Classic goes without saying. The round is its own piece, so a narrow phone never cuts it off.
+    const omen = game.map.rules === OMEN, name = game.kind === 'day' ? 'Day ' + G.dayNumber(game.day) : game.map.death ? (omen ? 'Omen death match' : 'Death match') : omen ? 'Omen island' : 'Free island';
+    $('sub').innerHTML = `<b>${name}</b><i>&nbsp;· round ${s.round}${s.map.death ? '' : '/' + s.map.rounds}</i>`;
     $('run').innerHTML = L.flameSvg() + `<span>${v.run}</span>`;
     $('run').setAttribute('aria-label', plural(v.run, 'day') + ' in a row. See your streak and badges');
     $('play').hidden = view !== 'play';
@@ -578,7 +579,7 @@ export function start(root, opts = {}) {
     const group = (name, title, about) => `<fieldset><legend>${title}</legend><div class="opts">${Object.entries(STYLES[name]).map(([v, t]) => `<button class="btn" data-set="${name}" data-to="${v}" aria-pressed="${String(now[name]) === v}">${t}</button>`).join('')}</div>${about ? `<p class="note">${about}</p>` : ''}</fieldset>`;
     const kept = mine ? null : left;
     $('choose').innerHTML = `<div class="pop"><h2>Choose a game</h2>
-      <button class="btn go day" data-do="today">Today’s island<small>${table.day(today()) ? 'Played today. Go again for fun.' : CLASSIC.modes.rounds.rounds + ' rounds, Classic rules. The same for everyone.'}</small></button>
+      <button class="btn go day" data-do="today">Today’s island<small>${table.day(today()) ? 'Played today. Go again for fun.' : CLASSIC.modes.rounds.rounds + ' rounds, the same for everyone'}</small></button>
       ${kept ? `<button class="btn day" data-do="resume">Carry on your ${kept.death ? 'death match' : 'free island'}<small>${G.rulesOf(kept) === OMEN ? 'Omen' : 'Classic'} rules, ${LEVELS[kept.level]} rivals</small></button>` : ''}
       <h3>Or set up your own</h3>
       ${group('end', 'How it ends', now.end === 'death' ? 'No round limit. The last one standing wins.' : 'The most points at the end wins.')}

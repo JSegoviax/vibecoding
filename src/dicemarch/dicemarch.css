@@ -108,9 +108,17 @@
   inset: -4px 0;
 }
 .dm header .which span {
+  display: flex;
   white-space: nowrap;
+}
+.dm header .which b {
+  font-weight: inherit;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.dm header .which i {
+  font-style: normal;
+  flex: none;
 }
 .dm header .which svg {
   width: 14px;
@@ -548,7 +556,7 @@
 }
 .dm .hand button {
   position: relative;
-  flex: 0 1 38px;
+  width: 38px;
   min-width: 25px;
   height: 38px;
   display: grid;
@@ -937,7 +945,7 @@
     width: 100%;
   }
   .dm .hand button {
-    flex-basis: 46px;
+    width: 46px;
     height: 46px;
   }
   .dm .say {
