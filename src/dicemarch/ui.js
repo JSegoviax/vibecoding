@@ -368,7 +368,7 @@ export function start(root, opts = {}) {
       const part = await net.next();
       while (posting) await posting;
       if (id !== run) return;
-      if (part.note) { tellOf(part); if (!myTurn()) arrive(); else draw(); continue; }
+      if (part.note) { tellOf(part); if (busy || !myTurn()) arrive(); else draw(); continue; } // busy: the turn before is still being wrapped up
       // Whatever the screen showed, a part starts from where the match really was.
       const caught = net.queued > 6;
       clear(); past = []; game.moves = []; rolling = null; s = part.from; busy = true; showing = true; hurry = hurry || caught;
@@ -377,7 +377,7 @@ export function start(root, opts = {}) {
     }
   }
   function tellOf({ note: what, seat }) {
-    quiet = what === 'quit' ? nameOf(seat) + ' left' + ' the match. The computer plays on for them.' : what === 'back' ? says(seat, 'is', 'are') + ' back.' : seat === me ? 'You were away, so the computer is playing for you.' : 'The computer plays for ' + nameOf(seat) + ' for now.';
+    quiet = what === 'quit' ? nameOf(seat) + ' left' + ' the match. The computer plays on for them.' : what === 'back' ? (seat === me ? 'You’re' : nameOf(seat) + ' is') + ' back.' : seat === me ? 'You were away, so the computer is playing for you.' : 'The computer plays for ' + nameOf(seat) + ' for now.';
     news = quiet;
   }
   // Redraws when something about the players changes, but not under your thumb or while dice roll.
@@ -694,7 +694,7 @@ export function start(root, opts = {}) {
     $('page').hidden = view === 'play';
     $('back').hidden = view === 'play';
     for (const b of root.querySelectorAll('header button')) { if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
-    if (net) { $('run').hidden = true; root.querySelector('[data-view=table]').hidden = true; if (opts.title) opts.title(s.over ? 'Match over' : myTurn() && !busy ? 'Your turn' : nameOf(s.seat) + '’s turn'); }
+    if (net) { $('run').hidden = true; root.querySelector('[data-view=table]').hidden = true; if (opts.title) opts.title(s.over ? 'Match over' : s.seat === net.me ? 'Your turn' : nameOf(s.seat) + '’s turn'); }
     if (view === 'play') drawPlay();
     else ({ table: drawTable, badges: drawBadges, rules: drawRules })[view]();
   }
