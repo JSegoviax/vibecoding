@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { getVisibleGames, SITE_NAME } from '../config/games'
 import { LATEST_CHANGELOG_LABEL } from '../data/changelog'
@@ -54,11 +54,13 @@ export function HomePage() {
         />
         <h1 style={{ margin: 0, fontSize: 'clamp(18px, 5.6vw, 36px)', color: 'var(--ink)' }}>
           <span
-            style={{ cursor: 'pointer', userSelect: 'none' }}
-            onClick={handleTitleClick}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && handleTitleClick()}
+            {...(__UNLISTED_GAMES__ && {
+              style: { cursor: 'pointer', userSelect: 'none' },
+              onClick: handleTitleClick,
+              role: 'button',
+              tabIndex: 0,
+              onKeyDown: (e: KeyboardEvent) => e.key === 'Enter' && handleTitleClick(),
+            })}
           >
             {SITE_NAME.slice(0, 5)}
             <span style={{ color: '#A65F3D' }}>{SITE_NAME.slice(5)}</span>
@@ -89,7 +91,7 @@ export function HomePage() {
               )}
             </Link>
           ))}
-          {secretRevealed && (
+          {__UNLISTED_GAMES__ && secretRevealed && (
             <Link
               to="/games/oregon-capitalist"
               className="home-cta"

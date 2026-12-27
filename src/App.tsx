@@ -12,9 +12,11 @@ const SettlersGamePage = lazy(() =>
 const LobbyBrowserPage = lazy(() =>
   import('./pages/LobbyBrowserPage').then((m) => ({ default: m.LobbyBrowserPage }))
 )
-const OregonCapitalistGate = lazy(() =>
-  import('./components/OregonCapitalistGate').then((m) => ({ default: m.OregonCapitalistGate }))
-)
+const OregonCapitalistPage = __UNLISTED_GAMES__
+  ? lazy(() =>
+      import('./pages/OregonCapitalistPage').then((m) => ({ default: m.OregonCapitalistPage }))
+    )
+  : null
 const GameRoom = lazy(() =>
   import('./components/GameRoom').then((m) => ({ default: m.GameRoom }))
 )
@@ -68,14 +70,11 @@ function GameRoomWrapper() {
 function BodyClassEffect() {
   const { pathname } = useLocation()
   useEffect(() => {
-    const isGamePage =
-      pathname.startsWith('/games/oregon-capitalist') ||
-      pathname.startsWith(OMENSTEAD_PATH)
-    const isOregonCapitalist = pathname.startsWith('/games/oregon-capitalist')
+    const isUnlistedGame = __UNLISTED_GAMES__ && pathname.startsWith('/games/oregon-capitalist')
+    const isGamePage = isUnlistedGame || pathname.startsWith(OMENSTEAD_PATH)
     document.body.classList.toggle('no-grain-overlay', isGamePage)
-    document.body.classList.toggle('oregon-capitalist-active', isOregonCapitalist)
     return () => {
-      document.body.classList.remove('no-grain-overlay', 'oregon-capitalist-active')
+      document.body.classList.remove('no-grain-overlay')
     }
   }, [pathname])
   return null
@@ -113,14 +112,16 @@ export function AppRoutes() {
             </Suspense>
           }
         />
-        <Route
-          path="/games/oregon-capitalist"
-          element={
-            <Suspense fallback={fallback}>
-              <OregonCapitalistGate />
-            </Suspense>
-          }
-        />
+        {__UNLISTED_GAMES__ && OregonCapitalistPage && (
+          <Route
+            path="/games/oregon-capitalist"
+            element={
+              <Suspense fallback={fallback}>
+                <OregonCapitalistPage />
+              </Suspense>
+            }
+          />
+        )}
         <Route
           path="/how-to-play"
           element={

@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
+import './OregonCapitalistPage.css'
 import { HexBoard } from '../components/HexBoard'
 import { createBoard } from '../game/board'
 import { TERRAIN_LABELS } from '../game/terrain'

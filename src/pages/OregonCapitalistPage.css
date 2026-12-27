@@ -1,0 +1,10 @@
+/* Disable highlight pulse to avoid Chrome scroll-triggered compositing bugs */
+.oregon-capitalist-page .resource-highlight-pulse {
+  animation: none;
+}
+
+/* Promote #root to GPU layer to fix sidebar/edge corruption during scroll */
+body:has(.oregon-capitalist-page) #root {
+  transform: translateZ(0);
+  overflow-x: hidden;
+}

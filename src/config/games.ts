@@ -14,11 +14,6 @@ export const FORMER_GAME_NAME = 'Settlers of Oregon'
 export const INDEPENDENCE_NOTICE =
   'Omenstead is an independent game. It is not affiliated with or endorsed by Catan GmbH or Catan Studio. CATAN is a trademark of Catan GmbH.'
 
-/** Oregon Capitalist is behind a secret — not shown in games list. Unlock via gesture + password. */
-export const OREGON_CAPITALIST_STORAGE_KEY = 'oc_unlocked'
-export const OREGON_CAPITALIST_PASSWORD =
-  import.meta.env?.VITE_OREGON_CAPITALIST_PASSWORD ?? 'frontier'
-
 export const GAMES = [
   {
     slug: 'omenstead',
@@ -26,15 +21,6 @@ export const GAMES = [
     description: 'A Catan-style hex board game on the trail west. Play solo against the computer or online with friends.',
     path: '/games/omenstead',
     isNew: false,
-    hidden: false,
-  },
-  {
-    slug: 'oregon-capitalist',
-    name: 'Oregon Capitalist',
-    description: 'Idle clicker game. Build businesses on the frontier and grow your empire.',
-    path: '/games/oregon-capitalist',
-    isNew: true,
-    hidden: true,
   },
 ] as const
 
@@ -56,7 +42,7 @@ export function getGameBySlug(slug: string) {
   return GAMES.find((g) => g.slug === slug)
 }
 
-/** Games visible in the main list (excludes hidden/secret games). */
+/** Every public game. Unlisted ones are never in GAMES (see __UNLISTED_GAMES__ in vite.config.ts). */
 export function getVisibleGames() {
-  return GAMES.filter((g) => !('hidden' in g) || !g.hidden)
+  return GAMES
 }
