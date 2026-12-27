@@ -502,7 +502,7 @@ export function start(root, opts = {}) {
     if (rolling && fight) return rollWords(fight.was, fight.b, { lost: fight.lost[0], killed: fight.lost[1], left: fight.left, held: fight.held });
     if (mode === 'siege') return note || `You have ${s.troops[from]} left, ${call(s.owner[aim]).replace('The', 'the')} ${s.owner[aim] === NEUTRAL ? 'have' : 'has'} ${s.troops[aim]}. ${percent(forecast(s, from, aim).chance)} to take it if you keep rolling.`;
     if (s.over && news) return news;
-    if (s.over) return headline() + '.' + (s.map.death ? '' : ' Final score: ' + score(s, me).total + '.');
+    if (s.over) return headline() + '.' + (s.map.death || me > 2 ? '' : (net ? ' Your score: ' : ' Final score: ') + score(s, me).total + '.');
     if (busy && aim !== null) return says(s.seat, 'attacks', 'attack') + ' ' + place(s, aim) + (s.owner[aim] !== NEUTRAL && s.owner[aim] !== me ? ' of ' + nameOf(s.owner[aim]) + '’s' : '') + '.';
     if (net && busy && !showing) return (quiet ? quiet + '\n' : '') + waitWords();
     if (busy) return news || (s.seat === me ? 'Your turn.' : nameOf(s.seat) + ' is playing…');

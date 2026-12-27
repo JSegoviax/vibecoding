@@ -896,6 +896,7 @@
 }
 .dm .friends {
   gap: 14px;
+  grid-template-columns: minmax(0,1fr);
 }
 .dm .friends h3 {
   margin-top: 10px;

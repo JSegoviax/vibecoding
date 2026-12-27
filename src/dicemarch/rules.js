@@ -39,7 +39,7 @@ export const firstRules = (seat = 0, color = 'blue ', death = false) => [
 export const ONLINE_RULES = [
   { icon: L.flagSvg(1), title: '2 or 3 people.', text: 'With two, the computer takes the third side. Who goes first is drawn by lot.' },
   { icon: L.dieSvg(4), title: 'Nobody can fix the dice.', text: 'Every roll is made on the server, after the attack is sent.' },
-  { icon: L.starSvg(false), title: 'There’s no clock.', text: 'Play in one sitting or over a few days. If someone’s gone for a minute or more on their turn, the others can let the computer play until they’re back.' },
+  { icon: L.flagSvg(2), title: 'There’s no clock.', text: 'Play in one sitting or over a few days. If someone’s gone for a minute or more on their turn, the others can let the computer play until they’re back.' },
 ];
 export const cardRules = (set) => Object.entries(set.cards).map(([id, c]) => ({ icon: L.cardSvg(id), title: c.name + '.', text: c.text || '' }));
 // The two sets of rules, and the two ways to end a match.

@@ -71,7 +71,7 @@ export function startOnline(root, opts) {
     title(people.length > 1 ? 'Ready to start' : 'Waiting for players');
     const seats = [0, 1, 2].map((i) => people[i] ? `<li class="${people[i].seat === view.you ? 'you' : ''}"><span><b>${esc(people[i].name)}</b><small>${people[i].seat === view.you ? 'You' : people[i].away > AWAY ? 'Not here right now' : 'Here'}${people[i].host ? ', set this up' : ''}</small></span></li>` : `<li class="open"><span><b>${i < 2 ? 'Waiting for someone…' : 'Open seat'}</b><small>${i < 2 ? 'A match needs at least 2 people' : 'The computer plays this side if nobody joins'}</small></span></li>`).join('');
     const link = opts.link(view.code);
-    frame(`<h2>${me ? (people.length > 1 ? 'Ready when you are' : 'Send this link') : esc(host ? host.name : 'A friend') + ' wants to play'}</h2>
+    frame(`<h2>${me ? (people.length < 2 ? 'Send this link' : iHost ? 'Ready when you are' : 'You’re in') : esc(host ? host.name : 'A friend') + ' wants to play'}</h2>
       <p>${ways(view)}.</p>
       ${me ? `<div class="link"><code id="link">${esc(link.replace(/^https?:\/\//, ''))}</code><button class="btn go" data-go="send">${canShare ? 'Share the link' : 'Copy the link'}</button></div><p class="note">Or tell them the code: <b class="code">${view.code}</b></p>` : ''}
       <ol class="list">${seats}</ol>
