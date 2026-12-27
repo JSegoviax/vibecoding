@@ -913,6 +913,13 @@
 
 /* The buttons stay in reach even when a short screen can't hold the whole map. */
 @media (max-width: 819px) {
+  .dm .play {
+    display: flex;
+    flex-direction: column;
+  }
+  .dm .board {
+    flex: 1 0 auto;
+  }
   .dm .panel {
     position: sticky;
     bottom: 0;
