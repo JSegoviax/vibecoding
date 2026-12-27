@@ -1,5 +1,7 @@
 # Supabase tables – what they do and how they’re used
 
+This page is about Omenstead. Dicemarch's online matches have tables of their own: see [DICEMARCH_ONLINE.md](DICEMARCH_ONLINE.md).
+
 This project uses **two Supabase tables** for Settlers of Oregon multiplayer: `games` and `game_players`. Realtime is used so all clients stay in sync.
 
 ---

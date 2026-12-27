@@ -66,11 +66,12 @@ Open the URL shown (usually `http://localhost:5173`).
 
 ## Dicemarch
 
-One player against two computer rivals, on a new island every day. It is plain JavaScript with no dependencies, and React only gives it a page to draw on.
+One player against two computer rivals, on a new island every day, or two or three friends online. It is plain JavaScript with no dependencies, and React only gives it a page to draw on.
 
 - **`src/dicemarch/`** – `engine.js` (how a match works), `rulesets.js` (Classic and Omen rules, and the first rules for matches saved back then), `odds.js` (exact chances), `minds.js` (rivals), `shape.js` and `look.js` (the drawn island), `ui.js` (the page), `rules.js` (how to play, used by the game and its own page).
 - **`src/daily/`** – what any daily game can share: seeded luck, days, saves, streaks, badges and the score table. Everything is kept in the player's browser.
 - Every island, roll and rival comes from the day's seed, so everyone gets the same game. A finished match is a list of moves that can be replayed and scored again.
+- **Online matches:** `online.js`, `match.js` and `lobby.js`. The database makes the dice, and every browser checks every move. See [docs/DICEMARCH_ONLINE.md](docs/DICEMARCH_ONLINE.md).
 - `npm test` checks the rules, the odds against thousands of simulated attacks, that death matches end, and a year of islands.
 
 ---
@@ -83,6 +84,7 @@ One player against two computer rivals, on a new island every day. It is plain J
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the codebase is structured: pages, game state, AI, trading, UI flow. |
 | [docs/REMOTE_MULTIPLAYER.md](docs/REMOTE_MULTIPLAYER.md) | Remote multiplayer design and Supabase usage. |
 | [docs/SUPABASE_SETUP_STEPS.md](docs/SUPABASE_SETUP_STEPS.md) | Step-by-step Supabase project and table setup. |
+| [docs/DICEMARCH_ONLINE.md](docs/DICEMARCH_ONLINE.md) | How Dicemarch's online matches work, and why nobody can fix the dice. |
 | [docs/OREGONS_OMENS_IMPLEMENTATION_PLAN.md](docs/OREGONS_OMENS_IMPLEMENTATION_PLAN.md) | Omen cards: deck, draw, play, effects. |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Build and deployment (e.g. Vercel). |
 

@@ -12,16 +12,27 @@ import { CLASSIC, OMEN } from './rulesets.js';
 import { readsWell } from './shape.js';
 import * as G from './game.js';
 import * as L from './look.js';
-import { cardRules, FIRST_RULES, listHtml, rulesFor, WAYS } from './rules.js';
+import { AWAY } from './match.js';
+import { cardRules, firstRules, listHtml, ONLINE_RULES, rulesFor, WAYS } from './rules.js';
 import { PAGE } from './page.js';
 
 // Starts the game inside `root` and returns what the page needs to stop it again.
+const COLORS = ['Blue', 'Rust', 'Gold'];
+
 // opts: storage, today, link (added to a shared result), track (told when a match starts and ends),
+// friends (opens the page for playing with friends), online (a match from joinMatch), with rematch,
+// left, solo and title for it,
 // and for tests, fast and wait.
 export function start(root, opts = {}) {
   root.innerHTML = PAGE;
   const win = root.ownerDocument.defaultView;
   const $ = (id) => root.querySelector('#' + id);
+  // An online match (see match.js), or nothing when it's you against the computer. Your seat, and
+  // what to call everyone: 'You', another player by name, the computer by its color.
+  const net = opts.online || null, me = net ? net.me : YOU;
+  const nameOf = (i) => (i === me ? 'You' : (net && (net.view.people.find((p) => p.seat === i) || {}).name) || COLORS[i]);
+  const says = (i, one, many) => nameOf(i) + ' ' + (i === me ? many : one);
+  const whose = (i) => (i === me ? 'your' : nameOf(i) + '’s'), myColor = net && me < 3 ? COLORS[me].toLowerCase() + ' ' : net ? '' : 'blue ';
   const track = opts.track || (() => {});
   const today = opts.today || (() => dayKey());
   const store = makeStore(opts.storage);
@@ -40,7 +51,9 @@ export function start(root, opts = {}) {
   const ALL = SITE_BADGES.concat(G.BADGES);
 
   let view = 'play', game = null, s = null, past = [], from = null, mode = null, last = null, busy = false, hurry = false, flash = null, run = 0, board = null, arrow = null, news = '', card = null,
-    aim = null, pick = null, fight = null, note = '', log = [], rolling = null, tally = null, chosen = [];
+    aim = null, pick = null, fight = null, note = '', log = [], rolling = null, tally = null, chosen = [],
+    bout = null, fights = 0, fightsIn = '', posting = null, showing = false, quiet = '';
+  const hand = () => s.hands[me] || [];
 
   const read = () => ({ streak: store.read('streak', newStreak()), site: store.read('site', { returns: 0 }), game: { ...G.newStats(), ...store.read(G.ID + ':stats', {}) }, earned: store.read('badges', {}) });
   const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
@@ -80,6 +93,7 @@ export function start(root, opts = {}) {
     return open(daily(!!table.day(today())));
   }
   function save() {
+    if (net) return; // the database has it
     const { kind, day, practice, n, level, moves, counted, map } = game;
     store.write(G.ID + ':now', { kind, day, practice, n, level, death: map.death, moves, counted, rules: map.rules.id, v: map.rules.v });
   }
@@ -94,12 +108,18 @@ export function start(root, opts = {}) {
     return open(daily(done));
   }
 
-  const kindName = () => (game.map.death ? 'death' : game.kind);
+  const kindName = () => (net ? 'online' : game.map.death ? 'death' : game.kind);
+  function openOnline() {
+    s = net.core.s;
+    game = { kind: 'online', map: s.map, moves: [], counted: true }; // moves: the ones not sent yet
+    board = L.makeBoard($('board'), game.map); run++; busy = true;
+    follow();
+  }
   const isRolling = () => rolling || (fight && fight.stage !== 'done');
   // ---- Your moves ----
   // After a win you say how many hold the new land. Nothing to ask if only one got there.
   function offer() {
-    if (busy || pick || s.over || s.seat !== YOU) return;
+    if (busy || pick || s.over || s.seat !== me) return;
     // An attack that isn't decided yet: roll again or stop.
     if (s.siege) { clear(); [from, aim] = s.siege; arrow = [from, aim]; mode = 'siege'; return; }
     // A full hand: trading comes before anything else.
@@ -111,36 +131,46 @@ export function start(root, opts = {}) {
   function doMove(m) {
     if (!game.moves.length && !game.began) { game.began = true; track('game_started', kindName()); }
     const next = act(s, m);
+    quiet = '';
     past.push(s);
     s = next;
     game.moves.push(m);
     save();
+  }
+  // Online, a move that needs dice or a card goes to the database first, with the moves before it.
+  // Its luck comes back. Says whether it worked: it fails only if the turn is no longer yours.
+  async function post(m) {
+    let done, ok = true;
+    posting = new Promise((go) => { done = go; });
+    try { const { luck } = await net.send(game.moves.concat([m])); s = { ...s, luck }; doMove(m); past = []; game.moves = []; } catch { ok = false; s = net.core.s; game.moves = []; past = []; clear(); }
+    posting = null; done();
+    return ok;
   }
   const clear = () => { card = null; chosen = []; from = null; mode = null; aim = null; pick = null; arrow = null; note = ''; };
   function undo() {
     if (!past.length || busy) return;
     s = past.pop(); game.moves.pop(); clear(); last = null; fight = null; news = ''; save(); offer(); draw();
   }
-  const targets = (i) => (s.marches > 0 && s.troops[i] > 1 ? s.map.near[i].filter((n) => s.owner[n] !== YOU) : []);
-  const placesToGo = (i) => (s.moved || s.troops[i] < 2 ? [] : landsOf(s, YOU).filter((n) => n !== i && joined(s, i, n)));
+  const targets = (i) => (s.marches > 0 && s.troops[i] > 1 ? s.map.near[i].filter((n) => s.owner[n] !== me) : []);
+  const placesToGo = (i) => (s.moved || s.troops[i] < 2 ? [] : landsOf(s, me).filter((n) => n !== i && joined(s, i, n)));
   function choose(i) {
     // Picks one of your lands, and says so when there's nothing it can attack.
     clear();
     if (s.troops[i] < 2) { note = 'One troop always stays home, so this land needs 2 or more to attack or move.'; return; }
     if (targets(i).length) { from = i; return; }
     const why = s.marches < 1 ? 'No attacks left this turn.' : 'This land touches only water and your own lands, so it can’t attack.';
-    if (placesToGo(i).length) { from = i; mode = 'move'; note = why + ' Tap a blue land to move its troops there.'; } else note = why;
+    if (placesToGo(i).length) { from = i; mode = 'move'; note = why + ' Tap a ' + myColor + 'land to move its troops there.'; } else note = why;
   }
   function tapLand(i) {
     if (nudge && (busy || isRolling())) return nudge(true);
-    if (busy || s.over || s.seat !== YOU) return undefined;
+    if (busy || s.over || s.seat !== me) return undefined;
     if (mode === 'siege') { if (i === aim) return assault(false); note = 'Roll again, or tap Stop first.'; return draw(); }
     if (pick && pick.in) { if (i === pick.to) return DO.send(); note = 'First choose how many move in.'; news = ''; return draw(); }
     const held = card; // which card is waiting for a land
     fight = null; news = ''; note = '';
-    const mine = s.owner[i] === YOU;
+    const mine = s.owner[i] === me;
     if (mode === 'trade') { note = 'Tap your cards to choose three' + (mustTrade(s) ? '.' : ', or tap Back.'); return draw(); }
-    if (mode === 'walls') { if (mine) { doMove(['card', s.hands[YOU][held], i]); clear(); sound.play('card'); } return draw(); }
+    if (mode === 'walls') { if (mine) { doMove(['card', hand()[held], i]); clear(); sound.play('card'); } return draw(); }
     card = null;
     if (s.muster > 0) { if (mine) { doMove(['add', i, 1]); last = i; flash = i; sound.play('add'); } return draw(); }
     if (mode === 'move' && from !== null) {
@@ -155,7 +185,7 @@ export function start(root, opts = {}) {
       if (aim === i) return assault(false); // the same as the button
       aim = i; arrow = [from, i]; return draw();
     }
-    note = from === null ? 'First pick a blue land that touches it.' : 'Those two lands don’t touch, so you can’t attack from here.';
+    note = from === null ? 'First pick a ' + myColor + 'land that touches it.' : 'Those two lands don’t touch, so you can’t attack from here.';
     if (s.marches < 1) note = 'No attacks left this turn.';
     aim = null; arrow = null;
     return draw();
@@ -167,8 +197,16 @@ export function start(root, opts = {}) {
     if (!s.siege || !tally) tally = { rolls: 0, lost: 0, killed: 0 };
     let was, f;
     for (let quick = false; ; quick = true) {
-      was = s; f = battle(s, a, b);
-      doMove(['hit', a, b]); past = []; // a roll can't be taken back
+      was = s;
+      if (net) {
+        const sent = post(['hit', a, b]); draw();
+        const ok = await sent;
+        if (id !== run) return;
+        if (!ok) { rolling = null; tally = null; if (!showing) arrive(); return; }
+        was = { ...was, luck: s.luck };
+      }
+      f = battle(was, a, b);
+      if (!net) { doMove(['hit', a, b]); past = []; } // a roll can't be taken back
       count(tally, f); clear(); news = '';
       if (!opts.fast && !job.skip) { await rollPairs(was, a, b, f, quick); if (id !== run) return; }
       if (!auto || job.stop || !s.siege) break;
@@ -197,7 +235,7 @@ export function start(root, opts = {}) {
     let cut = false;
     if (!calm) for (let i = 0; i < (quick ? 4 : 6) && !cut; i++) { board.faces(any(f.attackDice.concat(f.defendDice))); cut = await wait(quick ? 55 : 70); if (id !== run) return; }
     flash = f.win ? b : null; showPairs(was, a, b, f, 'done');
-    sound.play((f.killed >= f.lost) === (was.seat === YOU) ? 'win' : was.seat === YOU ? 'lose' : 'thud');
+    sound.play((f.killed >= f.lost) === (was.seat === me) ? 'win' : was.seat === me ? 'lose' : 'thud');
   }
   // Everything that changes how many dice each side rolls, or how: [attacker's, defender's].
   function factors(st, a, b) {
@@ -212,8 +250,8 @@ export function start(root, opts = {}) {
     return [mine, theirs];
   }
   // Cards in hand are known by their place in it, since two can be the same.
-  const kindsOf = (list) => list.map((i) => kindOf(s.hands[YOU][i]));
-  const powerOf = (i) => s.map.rules.powers[kindOf(s.hands[YOU][i])];
+  const kindsOf = (list) => list.map((i) => kindOf(hand()[i]));
+  const powerOf = (i) => s.map.rules.powers[kindOf(hand()[i])];
   function playCard(i) {
     if (busy || pick || s.over || mode === 'siege' || isRolling()) return;
     fight = null; news = ''; note = '';
@@ -226,27 +264,27 @@ export function start(root, opts = {}) {
     }
     // The first tap says what a card is and shows its land. If it has a power, the second plays it.
     if (card !== i) { clear(); card = i; return draw(); }
-    const held = s.hands[YOU][i];
+    const held = hand()[i];
     if (!powerOf(i)) clear();
     else if (kindOf(held) === 'walls') mode = mode === 'walls' ? null : 'walls';
     else { clear(); doMove(['card', held]); sound.play('card'); }
     return draw();
   }
   // Trading in: the best three are picked for you, and a tap changes them.
-  const tradeNow = () => (!s.over && s.seat === YOU && canTrade(s) ? bestTrade(s) : null);
+  const tradeNow = () => (!s.over && s.seat === me && canTrade(s) ? bestTrade(s) : null);
   function startTrade() {
     const best = tradeNow();
     if (!best) return;
     clear(); mode = 'trade';
-    for (const c of best.cards) chosen.push(s.hands[YOU].findIndex((x, i) => x === c && !chosen.includes(i)));
+    for (const c of best.cards) chosen.push(hand().findIndex((x, i) => x === c && !chosen.includes(i)));
   }
   const isSet = () => chosen.length === TRADE.cards && s.map.rules.isSet(kindsOf(chosen));
   // Which of the chosen cards bring troops to their own land.
-  const bonus = () => chosen.map((i) => landOf(s.hands[YOU][i])).filter((l) => l !== null && s.owner[l] === YOU);
+  const bonus = () => chosen.map((i) => landOf(hand()[i])).filter((l) => l !== null && s.owner[l] === me);
   function trade() {
     if (mode !== 'trade' || !isSet()) return;
     const got = tradeWorth(s.trades), extra = bonus();
-    doMove(['trade', ...chosen.map((i) => s.hands[YOU][i])]);
+    doMove(['trade', ...chosen.map((i) => hand()[i])]);
     clear(); sound.play('card');
     news = 'You get ' + got + ' troops to place.' + (extra.length ? ' ' + TRADE.land + ' more went to ' + (extra.length === 1 ? 'the land you own.' : 'each land you own.') : '');
     if (extra.length) flash = extra[0];
@@ -255,49 +293,113 @@ export function start(root, opts = {}) {
   async function endTurn() {
     if (busy || pick || s.over || s.muster > 0 || mode === 'siege' || mode === 'trade' || isRolling()) return;
     const id = run;
+    if (net) {
+      clear(); last = null; news = ''; fight = null; busy = true;
+      const sent = post(['end']); draw();
+      const ok = await sent;
+      if (id === run) { if (ok) log = []; if (!showing) arrive(); }
+      return;
+    }
     doMove(['end']);
     past = []; clear(); last = null; news = ''; fight = null; log = []; busy = true; hurry = false;
     draw();
-    while (!s.over && s.seat !== YOU) {
-      const { moves } = rivalTurn(s);
-      // A long turn picks up speed after a few attacks, except where it's your land.
-      let bout = null, fights = 0;
-      const pace = (ms, you) => ms * (you || fights < 4 ? 1 : fights < 9 ? 0.45 : 0.15);
-      for (let k = 0; k < moves.length; k++) {
-        const m = moves[k], was = s, who = L.SIDES[s.seat].name;
-        if (m[0] === 'hit') {
-          const [, a, b] = m, f = battle(s, a, b), hits = (x, y) => x && y && x[0] === y[0] && x[1] === y[1], first = !hits(was.siege, [a, b]), you = was.owner[b] === YOU;
-          if (first) { bout = { rolls: 0, lost: 0, killed: 0, list: [factors(was, a, b).flat().map((x) => x.text).join('. ') || 'No adjustments'] }; fights++; fight = null; news = ''; from = a; aim = b; arrow = [a, b]; draw(); await wait(pace(500, you)); if (id !== run) return; }
-          s = act(s, m); from = null; aim = null; arrow = null; count(bout, f);
-          bout.list.push(f.attackDice.join(' ') + ' against ' + f.defendDice.join(' ') + ': ' + rollWords(was, b, f, false));
-          const next = moves[k + 1] || [], last = !(next[0] === 'hit' && hits(s.siege, next.slice(1)));
-          let held = s.troops[b];
-          if (next[0] === 'in') { k++; held = next[1]; s = act(s, next); }
-          news = last ? summary(was, a, b, f, bout, held) : rollWords(was, b, f);
-          if (!opts.fast && !hurry && (you || fights < 9)) { await rollPairs(was, a, b, f, !first); if (id !== run) return; }
-          if (last) log.push({ text: news, rolls: bout.list, yours: you });
-          draw(); await wait(pace(last ? (you ? 1700 : 900) : you ? 650 : 300, you));
-          if (id !== run) return;
-          if (last) fight = null;
-          continue;
-        }
-        s = act(s, m); flash = m[0] === 'add' ? m[1] : null;
-        news = m[0] === 'card' ? who + ' plays ' + was.map.rules.cards[kindOf(m[1])].name + '.' : m[0] === 'trade' ? who + ' trades in three cards for ' + tradeWorth(was.trades) + ' troops.' : m[0] === 'go' ? who + ' moves troops.' : '';
-        if (m[0] === 'trade') log.push({ text: news });
-        draw(); await wait(m[0] === 'trade' ? 1100 : m[0] === 'card' ? 700 : m[0] === 'end' ? 120 : 260);
-        if (id !== run) return;
-        fight = null;
-      }
-    }
+    while (!s.over && s.seat !== me) { if (!(await playOut(rivalTurn(s).moves, id))) return; }
     busy = false; hurry = false; news = '';
     if (s.over) { finish(); return; }
     offer(); sound.play('turn'); draw();
   }
+  // Shows somebody else's moves one by one. False if the page moved on meanwhile.
+  async function playOut(moves, id) {
+    const turn = s.round + '/' + s.seat, person = !!net && !net.core.computer[s.seat];
+    if (fightsIn !== turn) { fightsIn = turn; fights = 0; bout = null; }
+    // A long turn picks up speed after a few attacks, except where it's your land.
+    const pace = (ms, you) => ms * (you || fights < 4 ? 1 : fights < 9 ? 0.45 : 0.15);
+    const hits = (x, y) => x && y && x[0] === y[0] && x[1] === y[1];
+    for (let k = 0; k < moves.length; k++) {
+      const m = moves[k], was = s, who = s.seat;
+      if (m[0] === 'hit') {
+        const [, a, b] = m, f = battle(s, a, b), first = !bout || !hits(was.siege, [a, b]), you = was.owner[b] === me;
+        if (first) { bout = { rolls: 0, lost: 0, killed: 0, list: [factors(was, a, b).flat().map((x) => x.text).join('. ') || 'No adjustments'] }; fights++; fight = null; news = ''; from = a; aim = b; arrow = [a, b]; draw(); await wait(pace(500, you)); if (id !== run) return false; }
+        s = act(s, m); from = null; aim = null; arrow = null; count(bout, f);
+        bout.list.push(f.attackDice.join(' ') + ' against ' + f.defendDice.join(' ') + ': ' + rollWords(was, b, f, false));
+        const next = moves[k + 1] || [], last = next.length ? !(next[0] === 'hit' && hits(s.siege, next.slice(1))) : !s.siege;
+        // Another player chooses how many move in after everyone has seen the win.
+        let held = person && s.split ? null : s.troops[b];
+        if (next[0] === 'in') { k++; held = next[1]; s = act(s, next); }
+        news = last ? summary(was, a, b, f, bout, held) : rollWords(was, b, f);
+        if (!opts.fast && !hurry && (you || fights < 9)) { await rollPairs(was, a, b, f, !first); if (id !== run) return false; }
+        if (last) { log.push({ text: news, rolls: bout.list, yours: you }); bout = null; }
+        draw(); await wait(pace(last ? (you ? 1700 : 900) : you ? 650 : 300, you));
+        if (id !== run) return false;
+        if (last) fight = null;
+        continue;
+      }
+      s = act(s, m); flash = m[0] === 'add' ? m[1] : null;
+      news = m[0] === 'card' ? says(who, 'plays', 'play') + ' ' + was.map.rules.cards[kindOf(m[1])].name + '.' : m[0] === 'trade' ? says(who, 'trades', 'trade') + ' in three cards for ' + tradeWorth(was.trades) + ' troops.' : m[0] === 'go' ? says(who, 'moves', 'move') + ' troops.' : '';
+      if (was.siege && bout) {
+        // Stopped with the land still standing.
+        news = (who === me ? 'You stop' : nameOf(who) + ' stops') + ' the attack.';
+        log.push({ text: news + ' ' + nameOf(who) + ' lost ' + nobody(bout.lost) + ', ' + call(was.owner[was.siege[1]]).replace('The', 'the') + ' lost ' + nobody(bout.killed) + '.', rolls: bout.list, yours: was.owner[was.siege[1]] === me });
+        bout = null;
+      }
+      if (m[0] === 'trade') log.push({ text: news });
+      draw(); await wait(m[0] === 'trade' ? 1100 : m[0] === 'card' ? 700 : m[0] === 'end' ? 120 : 260);
+      if (id !== run) return false;
+      fight = null;
+    }
+    return true;
+  }
+
+  // ---- Online: everyone else's moves, as they come in ----
+  const myTurn = () => s.seat === me && !s.over && !net.core.computer[me];
+  // The screen has caught up with the match, so it's your turn, somebody else's, or the end.
+  function arrive() {
+    if (net.queued) return; // more to show first
+    const waited = busy;
+    showing = false; hurry = false; busy = !myTurn();
+    if (s.over) { busy = false; if (!game.ended) finish(); else draw(); return; }
+    if (!busy && waited) { news = quiet; sound.play('turn'); }
+    offer(); draw();
+  }
+  async function follow() {
+    const id = run;
+    arrive();
+    for (;;) {
+      const part = await net.next();
+      while (posting) await posting;
+      if (id !== run) return;
+      if (part.note) { tellOf(part); if (!myTurn()) arrive(); else draw(); continue; }
+      // Whatever the screen showed, a part starts from where the match really was.
+      const caught = net.queued > 6;
+      clear(); past = []; game.moves = []; rolling = null; s = part.from; busy = true; showing = true; hurry = hurry || caught;
+      if (!(await playOut(part.moves, id))) return;
+      arrive();
+    }
+  }
+  function tellOf({ note: what, seat }) {
+    quiet = what === 'quit' ? nameOf(seat) + ' left' + ' the match. The computer plays on for them.' : what === 'back' ? says(seat, 'is', 'are') + ' back.' : seat === me ? 'You were away, so the computer is playing for you.' : 'The computer plays for ' + nameOf(seat) + ' for now.';
+    news = quiet;
+  }
+  // Redraws when something about the players changes, but not under your thumb or while dice roll.
+  let looked = '';
+  function noticed() {
+    const now = JSON.stringify([net.trouble, net.canCover(s.seat), net.view.lost, net.view.next, net.view.people.map((p) => [p.name, p.gone, net.away(p.seat) > AWAY]), net.core.computer]);
+    if (now === looked) return;
+    looked = now;
+    if ($('choose').hasAttribute('open')) drawMatch();
+    if (!pick && !isRolling() && !showing) draw();
+  }
+  const waitWords = () => {
+    if (net.core.computer[me]) return 'The computer is playing for you until you take your seat back.';
+    const i = s.seat, name = nameOf(i);
+    if (net.canCover(i)) return name + (net.away(i) > AWAY ? ' seems to be away.' : ' is taking a while.') + ' You can wait, or let the computer play until they’re back.';
+    return name + (net.away(i) > AWAY ? '’s turn. They’re not here right now, but the match will wait for them.' : ' is thinking…');
+  };
 
   // ---- Saying exactly what happened ----
   const kind = (i) => (i === s.map.crown ? 'the crown' : s.map.homes.includes(i) ? 'a keep' : s.map.towns.has(i) ? 'a town' : s.map.hills.has(i) ? 'a hill' : 'a land');
-  const place = (st, i) => (st.owner[i] === YOU ? (kind(i) === 'the crown' ? 'your crown' : 'your ' + kind(i).slice(2)) : kind(i));
-  const call = (o) => (o === YOU ? 'You' : o === NEUTRAL ? 'The defenders' : L.SIDES[o].name);
+  const place = (st, i) => (st.owner[i] === me ? (kind(i) === 'the crown' ? 'your crown' : 'your ' + kind(i).slice(2)) : kind(i));
+  const call = (o) => (o === NEUTRAL ? 'The defenders' : nameOf(o));
   const nobody = (n) => (n ? n : 'nobody');
   // "You lose 1, Rust loses 1. You have 5 left, Rust has 2."
   function rollWords(was, b, f, left = true) {
@@ -307,9 +409,9 @@ export function start(root, opts = {}) {
   }
   // How a whole attack ended, for you or for a rival.
   function summary(was, a, b, f, c, held = null) {
-    const me = was.seat === YOU, o = was.owner[b], A = call(was.seat), D = call(o), of = o > 0 ? ' from ' + D : '', rolls = ' in ' + plural(c.rolls, 'roll') + '. ';
-    if (f.win) return A + ' took ' + (me ? 'the ' + kind(b).replace(/^(a|the) /, '') : place(was, b)) + of + rolls + A + ' lost ' + nobody(c.lost) + (me ? '' : ', ' + held + ' moved in') + '. ' + D + ' lost ' + c.killed + '.' + (o !== NEUTRAL && s.out.includes(o) && !was.out.includes(o) ? ' ' + (o === YOU ? 'You’re' : D + ' is') + ' knocked out!' : '');
-    return (me ? 'Your attack failed' : A + '’s attack on ' + place(was, b) + (o > 0 ? ' of ' + D + '’s' : '') + ' failed') + rolls + A + ' lost ' + nobody(c.lost) + ', ' + f.left + ' left. ' + D + ' lost ' + nobody(c.killed) + ', ' + f.held + ' left.';
+    const mine = was.seat === me, o = was.owner[b], A = call(was.seat), D = call(o), of = o !== NEUTRAL && o !== me ? ' from ' + D : '', rolls = ' in ' + plural(c.rolls, 'roll') + '. ';
+    if (f.win) return A + ' took ' + (mine ? 'the ' + kind(b).replace(/^(a|the) /, '') : place(was, b)) + of + rolls + A + ' lost ' + nobody(c.lost) + (mine || held === null ? '' : ', ' + held + ' moved in') + '. ' + D + ' lost ' + c.killed + '.' + (o !== NEUTRAL && s.out.includes(o) && !was.out.includes(o) ? ' ' + (o === me ? 'You’re' : D + ' is') + ' knocked out!' : '');
+    return (mine ? 'Your attack failed' : A + '’s attack on ' + place(was, b) + (o !== NEUTRAL && o !== me ? ' of ' + D + '’s' : '') + ' failed') + rolls + A + ' lost ' + nobody(c.lost) + ', ' + f.left + ' left. ' + D + ' lost ' + nobody(c.killed) + ', ' + f.held + ' left.';
   }
   // ---- The end: score, table, streak and badges ----
   // Working out how the house players did takes a phone a moment, so it's done once per island.
@@ -320,13 +422,14 @@ export function start(root, opts = {}) {
   const soon = (job) => { if (opts.fast) job(); else win.setTimeout(job, 40); };
   function finish() {
     clear(); busy = false;
+    if (net) { game.ended = true; track('game_finished', kindName()); draw(); drawFinish(); openDialog('end'); return; }
     if (game.map.death || known.has(mapId(game.map))) { draw(); result(); return; }
     const id = run;
     news = 'Adding up the scores…'; draw();
     soon(() => { if (id === run) { news = ''; result(); } });
   }
   function result() {
-    const death = game.map.death, total = death ? 0 : score(s, YOU).total;
+    const death = game.map.death, total = death ? 0 : score(s, me).total;
     const stars = death ? 0 : G.starsFor(total, houseNow());
     const all = read();
     const isDaily = game.kind === 'day' && !game.practice;
@@ -347,24 +450,24 @@ export function start(root, opts = {}) {
     }
     const won = award(ALL, all, all.earned, today());
     if (won.fresh.length) store.write('badges', won.earned);
-    sound.play(s.won === YOU ? 'cheer' : 'turn');
+    sound.play(s.won === me ? 'cheer' : 'turn');
     showEnd({ total, stars, day, fresh: won.fresh, isDaily });
     draw();
   }
   function headline() {
-    if (s.out.includes(YOU)) return 'Your last land fell';
-    if (s.won === YOU) return s.out.length === 2 ? 'The whole island is yours' : 'You won the island';
-    return L.SIDES[s.won].name + ' won this one';
+    if (s.out.includes(me) && !net) return 'Your last land fell';
+    if (s.won === me) return s.out.length === 2 ? 'The whole island is yours' : 'You won the island';
+    return nameOf(s.won) + ' won this one';
   }
   // Phones have a share sheet. Everywhere else the result goes to the clipboard.
   const canShare = !!win.navigator.share && win.matchMedia('(pointer: coarse)').matches;
   const scoreLine = (total, stars) => total + ' points ' + '★'.repeat(stars) + '☆'.repeat(3 - stars);
-  const lasted = () => (s.won === YOU ? 'Won in ' : 'Lasted ') + plural(s.round, 'round');
+  const lasted = () => (s.won === me ? 'Won in ' : 'Lasted ') + plural(s.round, 'round');
   const shareText = (total, stars) => G.NAME + ' ' + (game.map.death ? 'death match, ' + s.map.rules.name.replace(' rules', '') + ' rules' : game.kind === 'day' ? 'day ' + G.dayNumber(game.day) : 'free island') + '\n' + (game.map.death ? lasted() : scoreLine(total, stars)) + '\n' + headline() + (opts.link ? '\n' + opts.link : '');
   function showEnd({ total, stars, day, fresh, isDaily }) {
-    const p = score(s, YOU).parts;
+    const p = score(s, me).parts;
     const line = (t, n) => (n ? `<span>${t}</span><b>${n}</b>` : '');
-    const sc = score(s, YOU);
+    const sc = score(s, me);
     const beaten = houseNow().filter((h) => total >= h.score && total > 0).map((h) => h.name);
     let runLine = '';
     if (day && day.counted) {
@@ -372,8 +475,8 @@ export function start(root, opts = {}) {
       if (day.restUsed) runLine += ' ' + plural(day.restUsed, 'rest day') + ' covered the gap.';
       if (day.restEarned) runLine += ' You earned a rest day.';
     }
-    const deeds = () => { let trades = 0, taken = 0; G.replay(game.map, game.moves, (a, m, b) => { if (m[0] === 'trade') trades++; if (m[0] === 'hit' && b.owner[m[2]] === YOU) taken++; }); return line('Rounds', s.round) + line('Lands you took', taken) + line('Rivals knocked out', s.beat[YOU]) + line('Sets of cards you traded', trades); };
-    const top = game.map.death ? `<p>${s.won === YOU ? 'You’re the last one standing.' : 'Your rivals fight on without you.'}</p><div class="sum">${deeds()}</div>` : `<div class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => L.starSvg(i < stars)).join('')}</div>
+    const deeds = () => { let trades = 0, taken = 0; G.replay(game.map, game.moves, (a, m, b) => { if (m[0] === 'trade') trades++; if (m[0] === 'hit' && b.owner[m[2]] === me) taken++; }); return line('Rounds', s.round) + line('Lands you took', taken) + line('Rivals knocked out', s.beat[me]) + line('Sets of cards you traded', trades); };
+    const top = game.map.death ? `<p>${s.won === me ? 'You’re the last one standing.' : 'Your rivals fight on without you.'}</p><div class="sum">${deeds()}</div>` : `<div class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => L.starSvg(i < stars)).join('')}</div>
       <p>${beaten.length ? 'You matched or beat ' + beaten.join(' and ').replace(/ and (?=.* and )/g, ', ') + '.' : 'Match a house player’s score to earn a star.'}</p>
       <div class="sum">${line('Head start for moving first', p.start)}${line(plural(sc.lands, 'land'), p.lands)}${line(plural(sc.townCount, 'town'), p.towns)}${line('The crown', p.crown)}${line('Rivals knocked out', p.rivals)}${line('Finished early', p.early)}<span class="t">Your score</span><b class="t">${total}</b></div>`;
     $('end').innerHTML = `<div class="pop"><h2 id="endh">${headline()}</h2>
@@ -392,32 +495,36 @@ export function start(root, opts = {}) {
   // ---- Drawing ----
   const percent = (c) => (c > 0 && c < 0.01 ? '1' : c < 1 && c > 0.99 ? '99' : Math.round(c * 100)) + '%';
   function prompt() {
-    if (fight && fight.stage !== 'done') return (fight.sides[0] === YOU ? 'You roll ' : call(fight.sides[0]) + ' rolls ') + fight.dice[0].length + ', ' + (fight.sides[1] === YOU ? 'you roll ' : fight.sides[1] === NEUTRAL ? 'the defenders roll ' : call(fight.sides[1]) + ' rolls ') + fight.dice[1].length + '…';
+    if (net && net.view.lost) return 'This match no longer exists.';
+    if (net && net.trouble && !showing && !isRolling()) return 'The connection dropped. Trying again…';
+    if (posting && !(rolling && fight)) return net.trouble ? 'The connection dropped. Trying again…' : rolling ? 'Rolling…' : 'Ending your turn…';
+    if (fight && fight.stage !== 'done') return (fight.sides[0] === me ? 'You roll ' : call(fight.sides[0]) + ' rolls ') + fight.dice[0].length + ', ' + (fight.sides[1] === me ? 'you roll ' : fight.sides[1] === NEUTRAL ? 'the defenders roll ' : call(fight.sides[1]) + ' rolls ') + fight.dice[1].length + '…';
     if (rolling && fight) return rollWords(fight.was, fight.b, { lost: fight.lost[0], killed: fight.lost[1], left: fight.left, held: fight.held });
     if (mode === 'siege') return note || `You have ${s.troops[from]} left, ${call(s.owner[aim]).replace('The', 'the')} ${s.owner[aim] === NEUTRAL ? 'have' : 'has'} ${s.troops[aim]}. ${percent(forecast(s, from, aim).chance)} to take it if you keep rolling.`;
     if (s.over && news) return news;
-    if (s.over) return headline() + '.' + (s.map.death ? '' : ' Final score: ' + score(s, YOU).total + '.');
-    if (busy && aim !== null) return L.SIDES[s.seat].name + ' attacks ' + place(s, aim) + (s.owner[aim] > 0 ? ' of ' + L.SIDES[s.owner[aim]].name + '’s' : '') + '.';
-    if (busy) return news || L.SIDES[s.seat].name + ' is playing…';
+    if (s.over) return headline() + '.' + (s.map.death ? '' : ' Final score: ' + score(s, me).total + '.');
+    if (busy && aim !== null) return says(s.seat, 'attacks', 'attack') + ' ' + place(s, aim) + (s.owner[aim] !== NEUTRAL && s.owner[aim] !== me ? ' of ' + nameOf(s.owner[aim]) + '’s' : '') + '.';
+    if (net && busy && !showing) return (quiet ? quiet + '\n' : '') + waitWords();
+    if (busy) return news || (s.seat === me ? 'Your turn.' : nameOf(s.seat) + ' is playing…');
     if (pick && pick.in) return (note || news ? (note || news) + '\n' : '') + pick.n + (pick.n === 1 ? ' moves' : ' move') + ' in, ' + (s.troops[from] + pick.max - pick.n) + (s.troops[from] + pick.max - pick.n === 1 ? ' stays' : ' stay') + ' behind.';
     if (mode === 'trade') return tradeWords();
     if (news) return news;
     if (mode === 'walls') return 'Tap one of your lands to give it high walls.';
     if (card !== null) return cardWords(card);
-    if (s.muster > 0) return (note ? note + '\n' : '') + 'Place ' + plural(s.muster, 'troop') + ': tap your blue lands.' + (tradeNow() && !note ? '\nYou can trade in three cards for ' + tradeWorth(s.trades) + ' more.' : '');
+    if (s.muster > 0) return (note ? note + '\n' : '') + 'Place ' + plural(s.muster, 'troop') + ': tap your ' + myColor + 'lands.' + (tradeNow() && !note ? '\nYou can trade in three cards for ' + tradeWorth(s.trades) + ' more.' : '');
     if (pick) return 'Move ' + pick.n + ' of ' + s.troops[from] + '. ' + (s.troops[from] - pick.n) + ' stay' + (s.troops[from] - pick.n === 1 ? 's' : '') + ' behind.';
     if (note) return note;
     if (mode === 'move') return 'Tap a joined land of yours to move there.';
     if (aim !== null) return percent(forecast(s, from, aim).chance) + ' to take it if you keep rolling. Each pair of dice costs the loser 1.';
     if (s.marches < 1) return s.moved ? 'No attacks left. End your turn.' : 'No attacks left. You can still move troops once.';
     if (from !== null) return 'Tap a lit land to attack it. The number is your chance of winning.';
-    return landsOf(s, YOU).some((i) => targets(i).length) ? 'Pick a land to attack from' + (s.marches < 9 ? '. ' + plural(s.marches, 'attack') + ' left.' : ', or end your turn.') : 'Nothing can attack. End your turn.';
+    return landsOf(s, me).some((i) => targets(i).length) ? 'Pick a land to attack from' + (s.marches < 9 ? '. ' + plural(s.marches, 'attack') + ' left.' : ', or end your turn.') : 'Nothing can attack. End your turn.';
   }
   // What a card is, which land it names, and what it can do.
   function cardWords(i) {
-    const c = s.hands[YOU][i], info = s.map.rules.cards[kindOf(c)], l = landOf(c), power = powerOf(i);
-    const land = l === null ? '' : s.owner[l] === YOU ? 'It names the lit land, which is yours: ' + TRADE.land + ' extra troops there if you trade it in.' : 'It names the lit land. Own that when you trade it in and ' + TRADE.land + ' extra troops go there.';
-    return power ? info.name + ': ' + info.text + ' Tap it again to use it.' + (l === null ? '' : s.owner[l] === YOU ? '\nIts land is lit, and yours: +' + TRADE.land + ' there if you trade it in.' : ' Its land is lit.') : info.name + '. ' + (info.text ? info.text + ' ' : '') + land;
+    const c = hand()[i], info = s.map.rules.cards[kindOf(c)], l = landOf(c), power = powerOf(i);
+    const land = l === null ? '' : s.owner[l] === me ? 'It names the lit land, which is yours: ' + TRADE.land + ' extra troops there if you trade it in.' : 'It names the lit land. Own that when you trade it in and ' + TRADE.land + ' extra troops go there.';
+    return power ? info.name + ': ' + info.text + ' Tap it again to use it.' + (l === null ? '' : s.owner[l] === me ? '\nIts land is lit, and yours: +' + TRADE.land + ' there if you trade it in.' : ' Its land is lit.') : info.name + '. ' + (info.text ? info.text + ' ' : '') + land;
   }
   function tradeWords() {
     if (note) return note;
@@ -428,9 +535,9 @@ export function start(root, opts = {}) {
   }
   function boardUi(st) {
     const can = new Set(), eager = new Set(), tags = new Map();
-    const myTurn = !busy && !s.over && s.seat === YOU && st === s && !isRolling();
+    const myTurn = !busy && !s.over && s.seat === me && st === s && !isRolling();
     if (myTurn) {
-      for (const i of landsOf(s, YOU)) {
+      for (const i of landsOf(s, me)) {
         if (mode === 'siege' ? i === aim : mode === 'in' ? i === pick.to : mode === 'move' ? i === from || joined(s, from, i) : mode === 'trade' ? false : mode === 'walls' || s.muster > 0 || targets(i).length || placesToGo(i).length) can.add(i);
         if (mode === null && s.muster === 0 && targets(i).length) eager.add(i);
       }
@@ -444,11 +551,11 @@ export function start(root, opts = {}) {
     const label = (i) => {
       const what = i === s.map.crown ? ', the crown' : s.map.homes.includes(i) ? ', a keep' : s.map.towns.has(i) ? ', a town' : s.map.hills.has(i) ? ', a hill' : '';
       const g = tags.get(i);
-      return (st.owner[i] === NEUTRAL ? 'Open land' : st.owner[i] === YOU ? 'Your land' : L.SIDES[st.owner[i]].name + '’s land') + what + ', ' + plural(st.troops[i], 'troop') + (g ? ', ' + g.text + ' chance to win' : '');
+      return (st.owner[i] === NEUTRAL ? 'Open land' : st.owner[i] === me ? 'Your land' : nameOf(st.owner[i]) + '’s land') + what + ', ' + plural(st.troops[i], 'troop') + (g ? ', ' + g.text + ' chance to win' : '');
     };
     const named = new Map();
-    if (myTurn) for (const i of mode === 'trade' ? chosen : card === null ? [] : [card]) { const l = landOf(s.hands[YOU][i]); if (l !== null) named.set(l, s.owner[l] === YOU); }
-    return { named, can, eager, tags, from, flash, label, arrow: pick && pick.in && !fight ? [from, pick.to] : arrow, fight, quiet: calm || s.muster > 0 || mode === 'trade' };
+    if (myTurn) for (const i of mode === 'trade' ? chosen : card === null ? [] : [card]) { const l = landOf(hand()[i]); if (l !== null) named.set(l, s.owner[l] === me); }
+    return { named, can, eager, tags, from, flash, label, arrow: pick && pick.in && !fight ? [from, pick.to] : arrow, fight, me, quiet: calm || s.muster > 0 || mode === 'trade' };
   }
   // What the board shows: the troops before a roll until the dice settle, and your move as you size it.
   function shownState() {
@@ -460,31 +567,34 @@ export function start(root, opts = {}) {
     return { ...s, troops };
   }
   function drawPlay() {
-    const yours = s.seat === YOU && !s.over, st = shownState(), going = isRolling();
+    const yours = s.seat === me && !s.over, st = shownState(), going = isRolling();
     const now = fight && fight.stage !== 'done' ? fight.was.seat : s.seat;
     // Points in a match of rounds, lands in a death match, and how many cards each side holds.
     const count = (i) => (s.map.death ? landsOf(st, i).length : score(st, i).total), unit = (n) => (s.map.death ? plural(n, 'land') : n + ' points');
-    $('sides').innerHTML = L.SIDES.map((d, i) => `<div role="group" aria-label="${d.name}, ${unit(count(i))}, ${plural(st.hands[i].length, 'card')}" class="side s${i}${now === i && !s.over ? ' now' : ''}${st.out.includes(i) ? ' gone' : ''}"><i>${L.flagSvg(i)}${st.hands[i].length ? `<em>${st.hands[i].length}</em>` : ''}</i><span>${d.name}</span><b>${count(i)}</b></div>`).join('');
+    $('sides').innerHTML = L.SIDES.map((_, i) => `<div role="group" aria-label="${nameOf(i)}, ${unit(count(i))}, ${plural(st.hands[i].length, 'card')}" class="side s${i}${now === i && !s.over ? ' now' : ''}${st.out.includes(i) ? ' gone' : ''}"><i>${L.flagSvg(i)}${st.hands[i].length ? `<em>${st.hands[i].length}</em>` : ''}</i><span>${nameOf(i)}</span><b>${count(i)}</b></div>`).join('');
     const ui = boardUi(pick ? s : st);
     board.draw(st, ui);
     if (!(fight && fight.stage !== 'done')) flash = null;
     $('say').textContent = prompt();
-    const hand = s.hands[YOU];
+    const cardsNow = hand();
     const battle = !pick && !s.over && (fight || aim !== null);
-    const cards = hand.length && !pick && !battle ? '<div class="hand">' + hand.map((c, i) => { const info = s.map.rules.cards[kindOf(c)], own = landOf(c) !== null && s.owner[landOf(c)] === YOU; return `<button data-card="${i}" ${yours && !busy ? '' : 'disabled'} aria-pressed="${card === i || chosen.includes(i)}" aria-label="${info.name}. ${info.text || ''}${own ? ' You own its land.' : ''}">${L.cardSvg(kindOf(c))}${own ? `<em>+${TRADE.land}</em>` : ''}</button>`; }).join('') + '</div>' : '';
+    const cards = cardsNow.length && !pick && !battle ? '<div class="hand">' + cardsNow.map((c, i) => { const info = s.map.rules.cards[kindOf(c)], own = landOf(c) !== null && s.owner[landOf(c)] === me; return `<button data-card="${i}" ${yours && !busy ? '' : 'disabled'} aria-pressed="${card === i || chosen.includes(i)}" aria-label="${info.name}. ${info.text || ''}${own ? ' You own its land.' : ''}">${L.cardSvg(kindOf(c))}${own ? `<em>+${TRADE.land}</em>` : ''}</button>`; }).join('') + '</div>' : '';
     let row = '';
     if (pick) row = `<div class="count"><button data-do="less" aria-label="One fewer" ${pick.n < 2 ? 'disabled' : ''}>−</button><input id="many" type="range" min="1" max="${pick.max}" value="${pick.n}" aria-label="How many troops ${pick.in ? 'move in' : 'to move'}"><button data-do="more" aria-label="One more" ${pick.n >= pick.max ? 'disabled' : ''}>+</button></div>`;
     else if (battle) row = fight && fight.stage === 'done' ? pairView(fight) : fight ? sheet(fight.was, fight.a, fight.b) : sheet(s, from, aim);
     else if (!s.over) {
       const left = yours ? s.marches : 0, charms = yours ? (s.six ? '<span class="then">Loaded die ready</span>' : '') + (s.still ? '<span class="then">Gust ready</span>' : '') : '';
-      const pips = s.map.marches < 9 ? `<span class="left" role="img" aria-label="${plural(left, 'attack')} left">Attacks${Array.from({ length: s.map.marches }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span>` : charms || !s.map.rules.lands ? '' : `<span class="left">${hand.length ? 'Next set: ' + tradeWorth(s.trades) + ' troops' : 'Take a land to draw a card'}</span>`;
-      row = yours ? pips + charms : `<span class="left">${L.flagSvg(now < 0 ? 0 : now)}${L.SIDES[now].name}’s turn</span>`;
+      const pips = s.map.marches < 9 ? `<span class="left" role="img" aria-label="${plural(left, 'attack')} left">Attacks${Array.from({ length: s.map.marches }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span>` : charms || !s.map.rules.lands ? '' : `<span class="left">${cardsNow.length ? 'Next set: ' + tradeWorth(s.trades) + ' troops' : 'Take a land to draw a card'}</span>`;
+      row = yours ? pips + charms : `<span class="left">${L.flagSvg(now < 0 ? 0 : now)}${now === me ? 'Your' : nameOf(now) + '’s'} turn${net && net.core.computer[now] && net.core.gone[now] === false ? ', played by the computer' : ''}</span>`;
     }
     $('dice').innerHTML = row + cards;
     $('dice').className = battle ? 'dice battle' : 'dice';
     let main;
-    if (s.over) main = '<button class="btn go" data-do="result">See the result</button>' + (game.kind === 'day' ? '<button class="btn" data-do="choose">Another game</button>' : '<button class="btn" data-do="today">Today’s island</button>');
-    else if (busy) main = '<button class="btn go" data-do="hurry">Skip to my turn</button>';
+    if (net && s.over) main = '<button class="btn go" data-do="result">See the result</button>';
+    else if (net && busy && !showing) main = net.core.computer[me] ? '<button class="btn go" data-do="comeback">Take my seat back</button>' : !posting && net.canCover(s.seat) ? `<button class="btn" data-do="log" ${log.length ? '' : 'disabled'}>Last battles</button><button class="btn go" data-do="cover">Let the computer play</button>` : `<button class="btn" data-do="log" ${log.length ? '' : 'disabled'}>Last battles</button><button class="btn go" disabled>${posting ? 'One moment' : whose(s.seat)[0].toUpperCase() + whose(s.seat).slice(1) + ' turn'}</button>`;
+    else if (posting && !(rolling && rolling.auto)) main = '<button class="btn go" disabled>Rolling…</button>';
+    else if (s.over) main = '<button class="btn go" data-do="result">See the result</button>' + (game.kind === 'day' ? '<button class="btn" data-do="choose">Another game</button>' : '<button class="btn" data-do="today">Today’s island</button>');
+    else if (busy) main = '<button class="btn go" data-do="hurry">' + (net ? 'Skip ahead' : 'Skip to my turn') + '</button>';
     else if (rolling && rolling.auto) main = '<button class="btn" data-do="stop">Stop</button><button class="btn go" data-do="settle">Skip ahead</button>';
     else if (going) main = '<button class="btn go" data-do="settle">Skip the roll</button>';
     else if (pick) main = `${pick.in ? '' : '<button class="btn" data-do="back">Back</button>'}<button class="btn go" data-do="send">${sendWords()}</button>`;
@@ -502,7 +612,7 @@ export function start(root, opts = {}) {
     }
     $('acts').innerHTML = main;
   }
-  const side = (o) => (o === YOU ? 'You' : o === NEUTRAL ? 'Defenders' : L.SIDES[o].name);
+  const side = (o) => (o === NEUTRAL ? 'Defenders' : nameOf(o));
   const tint = (o) => (o === NEUTRAL ? 'open' : 's' + o);
   // Before a roll: what each side rolls, and every reason why.
   function sheet(st, a, b) {
@@ -512,7 +622,7 @@ export function start(root, opts = {}) {
   }
   // After a roll: which dice met, who won each pair, and which didn't count.
   function pairView(f) {
-    const [A, D] = f.sides, spare = [f.dice[0].slice(f.pairs.length), f.dice[1].slice(f.pairs.length)], win = (o) => (o === YOU ? 'you win' : o === NEUTRAL ? 'they win' : side(o) + ' wins');
+    const [A, D] = f.sides, spare = [f.dice[0].slice(f.pairs.length), f.dice[1].slice(f.pairs.length)], win = (o) => (o === me ? 'you win' : o === NEUTRAL ? 'they win' : side(o) + ' wins');
     const die = (n, o, dim) => `<i class="${dim ? 'dim' : ''}">${L.dieSvg(n, o)}</i>`;
     return `<div class="pairs">${f.pairs.map((p) => `<div role="group" aria-label="${p.a} against ${p.d}, ${win(p.won ? A : D)}"><span>${die(p.a, A, !p.won)}${die(p.d, D, p.won)}</span><b class="${tint(p.won ? A : D)}">${p.a === p.d ? 'tie, ' : ''}${win(p.won ? A : D)}</b></div>`).join('')}${spare.flat().length ? `<div class="spare"><span>${spare[0].map((n) => die(n, A, true)).join('')}${spare[1].map((n) => die(n, D, true)).join('')}</span><b>didn’t count</b></div>` : ''}</div>`;
   }
@@ -545,16 +655,38 @@ export function start(root, opts = {}) {
   function drawRules() {
     const { rules, death } = game.map;
     $('page').innerHTML = `<h2>How to play</h2><p class="note">These are the rules of the game you’re in: ${rules.name.replace(' rules', '')} rules, ${death ? 'death match' : game.map.rounds + ' rounds'}.</p>${listHtml(rulesFor(rules, death))}<h3>The cards</h3>${listHtml(cardRules(rules))}
-      <h3>Other ways to play</h3>${listHtml(WAYS)}<button class="btn" data-do="choose">Choose a game</button>
+      ${net ? `<h3>Playing online</h3>${listHtml(ONLINE_RULES)}<div class="row"><button class="btn" style="flex:1" data-do="sound">Sound is ${profile.sound ? 'on' : 'off'}</button></div>` : `<h3>Other ways to play</h3>${listHtml(WAYS)}<button class="btn" data-do="choose">Choose a game</button>
       <h3>A new island every day</h3><p>Everyone gets the same island and rivals, and the same rolls waiting in the same order. Mondays are calm and Sundays are a storm. The three starts are always the same shape.</p>
       <p>Free islands and death matches are just for fun, so play as many as you like. Today’s island keeps your place while you’re away.</p>
       <div class="row"><button class="btn" style="flex:1" data-do="sound">Sound is ${profile.sound ? 'on' : 'off'}</button></div>
-      ${store.works ? '' : '<p class="note">This browser isn’t saving, so your progress ends when you close the page.</p>'}`;
+      ${store.works ? '' : '<p class="note">This browser isn’t saving, so your progress ends when you close the page.</p>'}`}`;
+  }
+  // The players, how to get back here, and the way out.
+  const status = (i) => { const p = net.view.people.find((x) => x.seat === i); return s.out.includes(i) ? 'Knocked out' : !p ? 'The computer' : net.core.gone[i] ? 'Left, so the computer plays' : net.core.computer[i] ? 'Away, so the computer plays' : i === me ? 'You' : net.away(i) > AWAY ? 'Not here right now' : 'Here'; };
+  const seatRow = (i, end) => `<li class="${i === me ? 'you' : ''}"><span class="n">${L.flagSvg(i)}</span><span><b>${i === me && net.view.people.find((x) => x.seat === i) ? net.view.people.find((x) => x.seat === i).name : nameOf(i)}</b><small>${status(i)}</small></span><span class="p">${end}</span></li>`;
+  const tallyOf = (i) => (s.map.death ? plural(landsOf(s, i).length, 'land') : score(s, i).total);
+  function drawMatch() {
+    $('choose').innerHTML = `<div class="pop"><h2>Match ${net.code}</h2><p>${s.map.rules.name.replace(' rules', '')} rules, ${s.map.death ? 'death match' : s.map.rounds + ' rounds'}.</p>
+      <ol class="list">${[0, 1, 2].map((i) => seatRow(i, tallyOf(i))).join('')}</ol>
+      <p class="note">There’s no clock. Close the page whenever you like: the match waits two weeks, and this link brings you back to it on this device.</p>
+      <button class="btn go" data-do="close">Back to the map</button>
+      <div class="row"><button class="btn" style="flex:1" data-do="matchlink">Copy the link</button>${me < 3 && !s.over && !net.core.gone[me] ? `<button class="btn" style="flex:1" data-do="leave">${leaving ? 'Tap again to leave' : 'Leave for good'}</button>` : ''}</div></div>`;
+  }
+  let leaving = false;
+  function drawFinish() {
+    const order = [0, 1, 2].sort((a, b) => (b === s.won) - (a === s.won) || s.out.includes(a) - s.out.includes(b) || (s.map.death ? landsOf(s, b).length - landsOf(s, a).length : score(s, b).total - score(s, a).total));
+    const next = net.view.next;
+    $('end').innerHTML = `<div class="pop"><h2 id="endh">${headline()}</h2>
+      <p>${s.map.death ? 'It took ' + plural(s.round, 'round') + '.' : 'The most points after ' + plural(s.round, 'round') + ' wins.'}</p>
+      <ol class="list">${order.map((i) => seatRow(i, tallyOf(i))).join('')}</ol>
+      ${me < 3 ? `<button class="btn go" data-do="rematch">${next ? 'Join the next match' : 'Play again'}</button>` : ''}
+      <div class="row"><button class="btn" style="flex:1" data-do="close">See the map</button><button class="btn" style="flex:1" data-do="solo">Play on your own</button></div>
+      ${me < 3 ? '<p class="note">Online matches don’t count toward your streak or badges.</p>' : ''}</div>`;
   }
   function draw() {
     const v = viewStreak(read().streak, today());
     // Classic goes without saying. The round is its own piece, so a narrow phone never cuts it off.
-    const omen = game.map.rules === OMEN, name = game.kind === 'day' ? 'Day ' + G.dayNumber(game.day) : game.map.death ? (omen ? 'Omen death match' : 'Death match') : omen ? 'Omen island' : 'Free island';
+    const omen = game.map.rules === OMEN, name = net ? (omen ? 'Omen match' : 'Match') + ' ' + net.code : game.kind === 'day' ? 'Day ' + G.dayNumber(game.day) : game.map.death ? (omen ? 'Omen death match' : 'Death match') : omen ? 'Omen island' : 'Free island';
     $('sub').innerHTML = `<b>${name}</b><i>&nbsp;· round ${s.round}${s.map.death ? '' : '/' + s.map.rounds}</i>`;
     $('run').innerHTML = L.flameSvg() + `<span>${v.run}</span>`;
     $('run').setAttribute('aria-label', plural(v.run, 'day') + ' in a row. See your streak and badges');
@@ -562,6 +694,7 @@ export function start(root, opts = {}) {
     $('page').hidden = view === 'play';
     $('back').hidden = view === 'play';
     for (const b of root.querySelectorAll('header button')) { if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+    if (net) { $('run').hidden = true; root.querySelector('[data-view=table]').hidden = true; if (opts.title) opts.title(s.over ? 'Match over' : myTurn() && !busy ? 'Your turn' : nameOf(s.seat) + '’s turn'); }
     if (view === 'play') drawPlay();
     else ({ table: drawTable, badges: drawBadges, rules: drawRules })[view]();
   }
@@ -581,6 +714,7 @@ export function start(root, opts = {}) {
     $('choose').innerHTML = `<div class="pop"><h2>Choose a game</h2>
       <button class="btn go day" data-do="today">Today’s island<small>${table.day(today()) ? 'Played today. Go again for fun.' : CLASSIC.modes.rounds.rounds + ' rounds, the same for everyone'}</small></button>
       ${kept ? `<button class="btn day" data-do="resume">Carry on your ${kept.death ? 'death match' : 'free island'}<small>${G.rulesOf(kept) === OMEN ? 'Omen' : 'Classic'} rules, ${LEVELS[kept.level]} rivals</small></button>` : ''}
+      ${opts.friends ? '<button class="btn day" data-do="friends">Play with friends<small>Send a link. 2 or 3 people, each on their own screen</small></button>' : ''}
       <h3>Or set up your own</h3>
       ${group('end', 'How it ends', now.end === 'death' ? 'No round limit. The last one standing wins.' : 'The most points at the end wins.')}
       ${group('rules', 'Rules', (now.rules === 'omen' ? OMEN : CLASSIC).about)}
@@ -589,7 +723,7 @@ export function start(root, opts = {}) {
       ${kept || mine ? `<p class="note">Starting a new one ends the ${(kept || game.map).death ? 'death match' : 'free island'} you have going.</p>` : ''}
       <button class="btn" data-do="close">Not now</button></div>`;
   }
-  const askGame = () => { closeDialogs(); drawChoose(); openDialog('choose'); };
+  const askGame = () => { closeDialogs(); leaving = false; if (net) drawMatch(); else drawChoose(); openDialog('choose'); };
   function startNew() {
     const { end, rules, level } = setup(), death = end === 'death', set = rules === 'omen' ? OMEN : CLASSIC;
     let n = store.read(G.ID + ':free', 0) + 1;
@@ -627,19 +761,29 @@ export function start(root, opts = {}) {
     rest: () => { if (last !== null && s.muster > 0) { doMove(['add', last, s.muster]); flash = last; last = null; sound.play('add'); draw(); } },
     move: () => { const f = from; clear(); fight = null; news = ''; from = f; mode = 'move'; draw(); },
     today: () => { openToday(); show('play'); },
-    result: () => { finish(); }, table: () => show('table'), choose: askGame, start: startNew, resume: () => { openAside(); show('play'); }, close: closeDialogs,
+    result: () => { if (net) { drawFinish(); openDialog('end'); } else finish(); },
+    cover: async (b) => { b.disabled = true; try { await net.cover(s.seat); } catch { draw(); } },
+    comeback: async (b) => { b.disabled = true; quiet = ''; try { await net.back(); } catch { draw(); } },
+    leave: async (b) => { if (!leaving) { leaving = true; drawMatch(); return; } b.disabled = true; try { await net.quit(); opts.left(); } catch { leaving = false; drawMatch(); } },
+    rematch: async (b) => { b.disabled = true; b.textContent = 'Setting it up…'; try { await opts.rematch(); } catch { b.disabled = false; b.textContent = 'Couldn’t do that. Try again'; } },
+    solo: () => opts.solo(), friends: () => opts.friends(),
+    matchlink: (b) => copy(opts.link, b),
+    table: () => show('table'), choose: askGame, start: startNew, resume: () => { openAside(); show('play'); }, close: closeDialogs,
     deal: () => { fight = null; news = ''; startTrade(); draw(); }, trade,
     again: () => { open(game.kind === 'day' ? daily(true) : free(game.n, game.level, game.map.rules, game.map.death)); show('play'); },
     name: () => { profile.name = pickName(); store.write('profile', profile); draw(); },
     sound: () => { profile.sound = !profile.sound; store.write('profile', profile); draw(); sound.play('add'); },
     begin: () => { store.write('met', true); closeDialogs(); if (!opts.fast) frame(); },
     share: (b) => {
-      const total = score(s, YOU).total, text = shareText(total, game.map.death ? 0 : G.starsFor(total, houseNow()));
-      const say = (t) => { b.textContent = t; };
+      const total = score(s, me).total, text = shareText(total, game.map.death ? 0 : G.starsFor(total, houseNow()));
       if (canShare) { win.navigator.share({ text }).catch(() => {}); return; }
-      try { win.navigator.clipboard.writeText(text).then(() => say('Copied'), () => say('Couldn’t copy')); } catch { say('Couldn’t copy'); }
+      copy(text, b);
     },
   };
+  function copy(text, b) {
+    const say = (t) => { b.textContent = t; };
+    try { win.navigator.clipboard.writeText(text).then(() => say('Copied'), () => say('Couldn’t copy')); } catch { say('Couldn’t copy'); }
+  }
   function onClick(e) {
     const b = e.target.closest('[data-do],[data-view],[data-card],[data-land],[data-set]');
     if (!b) {
@@ -664,14 +808,15 @@ export function start(root, opts = {}) {
   for (const [name, fn] of ears) root.addEventListener(name, fn);
   // Leaving the page: whatever is still playing out stops where it is. Every move is already saved.
   let stopped = false;
-  function stop() { stopped = true; run++; if (nudge) nudge(true); closeDialogs(); for (const [name, fn] of ears) root.removeEventListener(name, fn); }
+  function stop() { stopped = true; if (net) { unhear(); net.stop(); } run++; if (nudge) nudge(true); closeDialogs(); for (const [name, fn] of ears) root.removeEventListener(name, fn); }
 
-  resume();
+  const unhear = net ? net.listen(noticed) : null;
+  if (net) openOnline(); else resume();
   // Closed during the last moments of a game: it still counts.
-  if (s.over && !game.counted) finish(); else draw();
+  if (net) draw(); else if (s.over && !game.counted) finish(); else draw();
   if (!opts.fast) frame();
   if (!store.read('met', false)) {
-    $('how').innerHTML = `<div class="pop"><h2>Take the island</h2>${listHtml(FIRST_RULES)}<p class="note">The question mark has every rule. Tap the line under the name for a death match or Omen rules.</p><button class="btn go" data-do="begin">Start playing</button></div>`;
+    $('how').innerHTML = `<div class="pop"><h2>Take the island</h2>${listHtml(firstRules(net ? me : 0, myColor, game.map.death))}<p class="note">The question mark has every rule. ${net ? 'Tap the line under the name to see who’s playing.' : 'Tap the line under the name for a death match or Omen rules.'}</p><button class="btn go" data-do="begin">Start playing</button></div>`;
     openDialog('how');
   }
   return { stop, get state() { return s; }, get game() { return game; }, get busy() { return busy; }, tapLand, endTurn, DO, show, store };

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { DICEMARCH_PATH, OMENSTEAD_PATH } from '../config/games'
+import { DICEMARCH_MATCH_PATH, DICEMARCH_PATH, OMENSTEAD_PATH } from '../config/games'
 import { SITE_URL } from '../config/seo'
 import { PAGE } from '../dicemarch/page.js'
 import { start } from '../dicemarch/ui.js'
@@ -20,6 +20,7 @@ export function DicemarchPage() {
     const game = start(host.current!, {
       link: `${SITE_URL}${DICEMARCH_PATH}`,
       track: (event, kind, score) => trackEvent(event, 'dicemarch', kind, score),
+      friends: () => navigate(DICEMARCH_MATCH_PATH),
     })
     return () => {
       game.stop()
@@ -38,6 +39,14 @@ export function DicemarchPage() {
     <main className="dm">
       <div ref={host} onClick={goHome} dangerouslySetInnerHTML={{ __html: PAGE }} />
       <section className="about" aria-label="About Dicemarch">
+        <h2>Play with friends</h2>
+        <p>
+          Send a link to one or two people and fight for the same island, each on your own screen. With two of you, the
+          computer takes the third side. There’s no clock, so finish in one sitting or over a few days.
+        </p>
+        <Link className="play-now" to={DICEMARCH_MATCH_PATH}>
+          Set up a match
+        </Link>
         <h2>A new island to conquer every day</h2>
         <p>
           Dicemarch is a free strategy game of land and dice. You and two computer rivals each start with three
@@ -66,6 +75,7 @@ export function DicemarchPage() {
         </p>
         <h2>Good to know</h2>
         <p>There are no ads, nothing to download and no account to make. It plays on a phone, a tablet or a computer.</p>
+        <p>Matches with friends don’t count toward your streak or badges. The server makes every roll, so nobody can fix the dice.</p>
         <p>
           Your match, streak and badges are saved in this browser. They don’t follow you to another device, and
           clearing your browsing data erases them.

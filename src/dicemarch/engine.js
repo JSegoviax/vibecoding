@@ -91,14 +91,18 @@ function stream(name, i, make) {
   while (s.list.length <= i) s.list.push(make(s.rng));
   return s.list[i];
 }
-const cardAt = (map, seat, i) => {
+// An online match has no such seed, or a player could work out what's coming. Each piece of luck
+// is made by the database once a move is in, and `s.luck` holds the latest (see online.js).
+const cardAt = ({ map, luck }, seat, i) => {
+  if (luck) { const r = makeRng('card/' + luck + '/' + seat + '/' + i), kind = map.rules.deck(r); return kind === 'wild' ? kind : kind + ':' + r.int(map.cells.length); }
   const from = (map.luck || map.seed) + '/' + seat, kind = stream('cards/' + (map.rules.lands ? map.rules.id + '/' : '') + from, i, map.rules.deck);
   return map.rules.lands && kind !== 'wild' ? kind + ':' + stream('lands/' + from, i, (r) => r.int(map.cells.length)) : kind;
 };
 
 // Each roll of the game has its own dice, waiting face down. Roll
 // number 7 meets the same dice whoever makes it, so a day's scores can be compared.
-const rollsAt = (map, i) => stream('duel/' + (map.luck || map.seed), i, (r) => { const l = Array.from({ length: 8 }, () => 1 + r.int(6)); return { attack: l.slice(0, 3), defend: l.slice(3) }; });
+const throwDice = (r) => { const l = Array.from({ length: 8 }, () => 1 + r.int(6)); return { attack: l.slice(0, 3), defend: l.slice(3) }; };
+const rollsAt = ({ map, luck }, i) => (luck ? throwDice(makeRng('duel/' + luck + '/' + i)) : stream('duel/' + (map.luck || map.seed), i, throwDice));
 
 export function newGame(map) {
   const s = {
@@ -135,7 +139,7 @@ export function forecast(s, from, to) {
 // One roll, real dice included. Only for playing an attack out, never for planning one.
 // Highest meets highest, then second meets second, and each pair costs the loser 1.
 export function battle(s, from, to) {
-  const { dice: [na, nd] } = forecast(s, from, to), r = rollsAt(s.map, s.die), down = (l) => l.sort((a, b) => b - a);
+  const { dice: [na, nd] } = forecast(s, from, to), r = rollsAt(s, s.die), down = (l) => l.sort((a, b) => b - a);
   const attackDice = r.attack.slice(0, na), defendDice = down(r.defend.slice(0, nd));
   if (s.six) attackDice[0] = 6;
   down(attackDice);
@@ -254,7 +258,7 @@ export function act(old, move) {
     }
     case 'end': {
       if (s.muster > 0) fail('Place your troops first');
-      if (s.took && s.hands[me].length < (s.map.rules.most || 99)) { s.hands[me].push(cardAt(s.map, me, s.drawn[me])); s.drawn[me] += 1; }
+      if (s.took && s.hands[me].length < (s.map.rules.most || 99)) { s.hands[me].push(cardAt(s, me, s.drawn[me])); s.drawn[me] += 1; }
       s.took = false; s.moved = false; s.six = false; s.still = false; s.marches = s.map.marches; s.fresh = true;
       do {
         s.seat = (s.seat + 1) % SEATS;

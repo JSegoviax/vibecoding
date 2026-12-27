@@ -23,6 +23,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     date: '2026-12-27',
     dateLabel: 'Dec 27, 2026',
     items: [
+      'Dicemarch with friends: Send a link and fight for an island with one or two other people, in one sitting or over a few days.',
       'New game: Dicemarch, a Risk-style battle for an island against two computer rivals. There is a new island every day, the same one for everyone, plus death matches, two sets of rules, streaks and badges.',
       'New homepage: Every game is now a box on the bored knight’s shelf. Play solo takes you straight to picking your Omenstead opponents.',
     ],

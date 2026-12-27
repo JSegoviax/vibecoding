@@ -50,10 +50,13 @@ const BOXES: Record<string, ShelfBox> = {
   dicemarch: {
     plate: '#1D66C7',
     alt: 'A Dicemarch island at night, split between blue, red and gold armies',
-    line: 'Roll dice, take land, hold the island. A new map every day. Solo against two rivals.',
-    actions: [{ label: 'Play today’s island', to: '' }],
+    line: 'Roll dice, take land, hold the island. A new map every day. For 1 to 3 players.',
+    actions: [
+      { label: 'Play today’s island', to: '' },
+      { label: 'Play with friends', to: '/match' },
+    ],
     about:
-      'A Risk-style battle for an island, fought with dice. Each day brings a new island, the same one for every player, and eight rounds to outscore two rivals. For a longer fight, play a death match, by Classic rules or by Omen rules, where every card has a power.',
+      'A Risk-style battle for an island, fought with dice. Each day brings a new island, the same one for every player, and eight rounds to outscore two rivals. For a longer fight, play a death match, by Classic rules or by Omen rules, where every card has a power. Or send one or two friends a link and fight each other.',
     rules: '/games/dicemarch/how-to-play',
     pitch: 'a daily Risk-style battle',
   },

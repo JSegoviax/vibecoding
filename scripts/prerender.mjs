@@ -6,6 +6,7 @@
  * Also writes:
  *   404.html        for addresses that don't exist
  *   app-shell.html  the empty app, for multiplayer rooms (vercel.json sends them here)
+ *   dicemarch-match.html  the same for Dicemarch matches, with the game's own preview picture
  *   sitemap.xml
  */
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -27,7 +28,7 @@ await build({
   logLevel: 'warn',
   build: { ssr: 'src/entry-server.tsx', outDir: temp, emptyOutDir: true, copyPublicDir: false },
 })
-const { APP_SHELL, NOT_FOUND, PAGES, createPage, headHtml, sitemapXml } = await import(
+const { APP_SHELL, MATCH_SHELL, NOT_FOUND, PAGES, createPage, headHtml, sitemapXml } = await import(
   pathToFileURL(path.join(temp, 'entry-server.js')).href
 )
 
@@ -96,6 +97,10 @@ for (const seo of PAGES) {
 const notFound = await renderToHtml(createPage(NOT_FOUND.path))
 await write('404.html', page(headHtml(NOT_FOUND, false), `<div id="root">${notFound}</div>`))
 await write('app-shell.html', page(headHtml(APP_SHELL, false), ROOT_DIV))
+await write(
+  'dicemarch-match.html',
+  page([headHtml(MATCH_SHELL, false), filesHtml(MATCH_SHELL.source)].join('\n    '), ROOT_DIV)
+)
 await write('sitemap.xml', sitemapXml())
 await rm(temp, { recursive: true, force: true })
 await rm(path.join(dist, '.vite'), { recursive: true, force: true })

@@ -25,7 +25,7 @@ export const GAMES = [
   {
     slug: 'dicemarch',
     name: 'Dicemarch',
-    description: 'A Risk-style battle for an island, with a new one every day. Play solo against two computer rivals.',
+    description: 'A Risk-style battle for an island, with a new one every day. Play solo against two computer rivals or online with friends.',
     path: '/games/dicemarch',
     isNew: true,
   },
@@ -38,6 +38,9 @@ export const OMENSTEAD_PATH = '/games/omenstead'
 
 /** Base path for Dicemarch, the daily conquest game */
 export const DICEMARCH_PATH = '/games/dicemarch'
+
+/** Where friends set up a match, and the start of every match's own address */
+export const DICEMARCH_MATCH_PATH = `${DICEMARCH_PATH}/match`
 
 /** Where the game lived before the rename. Old links and shared room links must keep working. */
 export const FORMER_GAME_PATH = '/games/settlers-of-oregon'

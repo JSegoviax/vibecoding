@@ -6,6 +6,8 @@
     { "source": "/games/settlers-of-oregon/:path*", "destination": "/games/omenstead/:path*", "permanent": true }
   ],
   "rewrites": [
+    { "source": "/games/dicemarch/match", "destination": "/dicemarch-match" },
+    { "source": "/games/dicemarch/match/:code", "destination": "/dicemarch-match" },
     { "source": "/games/:path*", "destination": "/app-shell" },
     { "source": "/game/:path*", "destination": "/app-shell" }
   ]

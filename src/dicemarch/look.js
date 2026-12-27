@@ -177,7 +177,7 @@ export function makeBoard(host, map) {
       // The lands your cards name.
       for (const [i, own] of ui.named || []) over += `<g class="named" clip-path="url(#c${i})"><use href="#p${i}" fill="#b79cff" fill-opacity="${own ? 0.34 : 0.2}" stroke="#b79cff" stroke-width="9"/></g>`;
       if (ui.flash !== null && ui.flash !== undefined) over += `<use class="flash" href="#p${ui.flash}" fill="#fff"/>`;
-      for (const i of ui.can) if (s.owner[i] !== 0) over += `<g clip-path="url(#c${i})"><use href="#p${i}" fill="#fff" fill-opacity=".17" stroke="#fff" stroke-width="5" stroke-dasharray="5 4"/></g>`;
+      for (const i of ui.can) if (s.owner[i] !== (ui.me || 0)) over += `<g clip-path="url(#c${i})"><use href="#p${i}" fill="#fff" fill-opacity=".17" stroke="#fff" stroke-width="5" stroke-dasharray="5 4"/></g>`;
       if (ui.from !== null) over += `${[[14, 0.1], [10, 0.16], [7, 0.25]].map(([w, a]) => `<use href="#p${ui.from}" fill="none" stroke="#fff" stroke-opacity="${a}" stroke-width="${w}" stroke-linejoin="round"/>`).join('')}<use href="#p${ui.from}" fill="#fff" fill-opacity=".2"/><use href="#p${ui.from}" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/>`;
       // A small arrowhead on every border the chosen land can attack across.
       if (ui.from !== null) for (const b of shape.borders) {

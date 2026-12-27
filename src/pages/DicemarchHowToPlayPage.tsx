@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { DICEMARCH_PATH } from '../config/games'
-import { cardRules, listHtml, rulesFor, WAYS } from '../dicemarch/rules.js'
+import { DICEMARCH_MATCH_PATH, DICEMARCH_PATH } from '../config/games'
+import { cardRules, listHtml, ONLINE_RULES, rulesFor, WAYS } from '../dicemarch/rules.js'
 import { CLASSIC, OMEN } from '../dicemarch/rulesets.js'
 import '../dicemarch/dicemarch.css'
 
@@ -20,7 +20,7 @@ export function DicemarchHowToPlayPage() {
         <Link to={DICEMARCH_PATH}>← Back to the game</Link>
         <h1 style={{ marginTop: 22 }}>How to play Dicemarch</h1>
         <p>
-          You fight two computer rivals for an island. Play eight rounds for points, or a death match until one side
+          You fight two rivals for an island, the computer or your friends. Play eight rounds for points, or a death match until one side
           is left. The daily island is eight rounds by Classic rules, so start with those.
         </p>
         <img
@@ -53,6 +53,13 @@ export function DicemarchHowToPlayPage() {
         <h2>Ways to play</h2>
         <p>Tap the line under the game’s name to choose one. Today’s island keeps your place while you’re away.</p>
         <div dangerouslySetInnerHTML={{ __html: listHtml(WAYS) }} />
+
+        <h2>Playing with friends</h2>
+        <p>
+          <Link to={DICEMARCH_MATCH_PATH}>Set up a match</Link> and send the link to one or two people. Each of you plays on
+          your own screen, by the same rules as above.
+        </p>
+        <div dangerouslySetInnerHTML={{ __html: listHtml(ONLINE_RULES) }} />
 
         <h2>Days, streaks and scores</h2>
         <p>

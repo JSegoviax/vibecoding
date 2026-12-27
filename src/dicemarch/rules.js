@@ -30,11 +30,16 @@ export function rulesFor(set = CLASSIC, death = false) {
   ];
 }
 // Enough to start with. The rest is behind the question mark, and the game says what each roll means as it comes.
-export const FIRST_RULES = [
-  { icon: L.flagSvg(0), title: 'Place your troops', text: 'on your blue lands. More lands and towns bring more troops each turn.' },
+export const firstRules = (seat = 0, color = 'blue ', death = false) => [
+  { icon: L.flagSvg(seat < 3 ? seat : 0), title: 'Place your troops', text: `on your ${color}lands. More lands and towns bring more troops each turn.` },
   { icon: L.dieSvg(5), title: often(CLASSIC.modes.rounds.marches), text: 'You see your chance before you roll. The higher die wins each pair, and a tie goes to the defender.' },
   { icon: L.cardSvg('horse'), title: 'Win a land, draw a card.', text: 'Trade in three for more troops.' },
-  { icon: L.starSvg(true), title: `Most points after ${CLASSIC.modes.rounds.rounds} rounds wins.`, text: 'Lands, towns and the crown all score.' },
+  death ? { icon: L.starSvg(true), title: 'Last one standing wins.', text: 'There’s no round limit. Take every land.' } : { icon: L.starSvg(true), title: `Most points after ${CLASSIC.modes.rounds.rounds} rounds wins.`, text: 'Lands, towns and the crown all score.' },
+];
+export const ONLINE_RULES = [
+  { icon: L.flagSvg(1), title: '2 or 3 people.', text: 'With two, the computer takes the third side. Who goes first is drawn by lot.' },
+  { icon: L.dieSvg(4), title: 'Nobody can fix the dice.', text: 'Every roll is made on the server, after the attack is sent.' },
+  { icon: L.starSvg(false), title: 'There’s no clock.', text: 'Play in one sitting or over a few days. If someone’s gone for a minute or more on their turn, the others can let the computer play until they’re back.' },
 ];
 export const cardRules = (set) => Object.entries(set.cards).map(([id, c]) => ({ icon: L.cardSvg(id), title: c.name + '.', text: c.text || '' }));
 // The two sets of rules, and the two ways to end a match.

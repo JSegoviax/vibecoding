@@ -176,7 +176,7 @@ function choose(s, base, [tries, dreams], rng, value) {
     const style = i ? mood(rng) : base;
     let v = 0;
     for (let d = 0; d < dreams; d++) {
-      const dream = { ...s, die: 0, drawn: [0, 0, 0], map: { ...s.map, luck: luck + d } };
+      const dream = { ...s, luck: null, die: 0, drawn: [0, 0, 0], map: { ...s.map, luck: luck + d } };
       v += value(turnOf(dream, style, rng).state);
     }
     if (v > bv) { bv = v; best = style; }

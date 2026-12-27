@@ -8,7 +8,7 @@
  */
 import { getShelf, homeDescription } from './shelf'
 import { LATEST_CHANGELOG_DATE } from '../data/changelog'
-import { DICEMARCH_PATH, FORMER_GAME_NAME, FORMER_SITE_NAME, OMENSTEAD_PATH, SITE_NAME } from './games'
+import { DICEMARCH_MATCH_PATH, DICEMARCH_PATH, FORMER_GAME_NAME, FORMER_SITE_NAME, OMENSTEAD_PATH, SITE_NAME } from './games'
 
 export const SITE_URL = 'https://boredknightly.com'
 
@@ -42,7 +42,7 @@ const OMENSTEAD_DESCRIPTION =
   'Play a free Catan-style hex board game in your browser, solo against 1 to 3 computer opponents or online with friends. No ads, no download, no sign-up.'
 
 const DICEMARCH_DESCRIPTION =
-  'Conquer a new island every day. A free, Risk-style dice strategy game against two computer rivals, with cards to trade in and death matches. No ads, no sign-up.'
+  'A free, Risk-style dice strategy game. Conquer a new island every day against two computer rivals, or play online with friends. No ads, no sign-up.'
 
 const DICEMARCH_IMAGE = {
   url: `${SITE_URL}/dicemarch-share.png`,
@@ -131,8 +131,8 @@ export const PAGES: PageSeo[] = [
         applicationCategory: 'GameApplication',
         operatingSystem: 'Any',
         browserRequirements: 'Requires JavaScript',
-        playMode: 'SinglePlayer',
-        numberOfPlayers: { '@type': 'QuantitativeValue', value: 1 },
+        playMode: ['SinglePlayer', 'MultiPlayer'],
+        numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 3 },
         isAccessibleForFree: true,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       },
@@ -191,6 +191,15 @@ export const APP_SHELL: Omit<PageSeo, 'lastmod'> = {
   path: '',
   title: SITE_NAME,
   description: 'Free board games in your browser.',
+}
+
+/** Dicemarch matches between friends. Not for search engines, but a link sent in a chat shows the game. */
+export const MATCH_SHELL: Omit<PageSeo, 'lastmod'> = {
+  path: DICEMARCH_MATCH_PATH,
+  title: 'Play Dicemarch with me',
+  description: 'A Risk-style battle for an island, for 2 or 3 people. Free, in your browser, with nothing to install and no account.',
+  image: DICEMARCH_IMAGE,
+  source: 'src/pages/DicemarchMatchPage.tsx',
 }
 
 export function normalizePath(pathname: string): string {

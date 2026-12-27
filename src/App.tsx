@@ -4,7 +4,7 @@ import { HomePage } from './pages/HomePage'
 import { GamesIndexPage } from './pages/GamesIndexPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RouteHead } from './components/RouteHead'
-import { DICEMARCH_PATH, FORMER_GAME_PATH, OMENSTEAD_PATH } from './config/games'
+import { DICEMARCH_MATCH_PATH, DICEMARCH_PATH, FORMER_GAME_PATH, OMENSTEAD_PATH } from './config/games'
 
 const SettlersGamePage = lazy(() =>
   import('./pages/SettlersGamePage').then((m) => ({ default: m.SettlersGamePage }))
@@ -14,6 +14,9 @@ const LobbyBrowserPage = lazy(() =>
 )
 const DicemarchPage = lazy(() =>
   import('./pages/DicemarchPage').then((m) => ({ default: m.DicemarchPage }))
+)
+const DicemarchMatchPage = lazy(() =>
+  import('./pages/DicemarchMatchPage').then((m) => ({ default: m.DicemarchMatchPage }))
 )
 const DicemarchHowToPlayPage = lazy(() =>
   import('./pages/DicemarchHowToPlayPage').then((m) => ({ default: m.DicemarchHowToPlayPage }))
@@ -127,6 +130,17 @@ export function AppRoutes() {
             </Suspense>
           }
         />
+        {[DICEMARCH_MATCH_PATH, `${DICEMARCH_MATCH_PATH}/:code`].map((path) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <Suspense fallback={fallback}>
+                <DicemarchMatchPage />
+              </Suspense>
+            }
+          />
+        ))}
         <Route
           path={`${DICEMARCH_PATH}/how-to-play`}
           element={
