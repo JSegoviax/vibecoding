@@ -14,7 +14,7 @@ let out = ''
 for (let i = first; i < first + count; i++) {
   const day = fromIndex(dayIndex(FIRST_DAY) + i)
   let t = 0
-  while (t < 9 && !readsWell(dailyMap(day, t))) t++
+  while (t < 9 && !readsWell(dailyMap(day, undefined, t))) t++
   out += t
 }
 console.log(out)

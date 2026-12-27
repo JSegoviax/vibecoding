@@ -1,8 +1,12 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { DICEMARCH_PATH } from '../config/games'
-import { CARD_RULES, listHtml, RULES } from '../dicemarch/rules.js'
+import { cardRules, listHtml, rulesFor, WAYS } from '../dicemarch/rules.js'
+import { CLASSIC, OMEN } from '../dicemarch/rulesets.js'
 import '../dicemarch/dicemarch.css'
+
+// What Omen rules change. The rest is the same as Classic.
+const OMEN_RULES = rulesFor(OMEN).filter((r) => !rulesFor(CLASSIC).some((c) => c.title === r.title && c.text === r.text))
 
 export function DicemarchHowToPlayPage() {
   // Arriving from the link under the game would otherwise start halfway down
@@ -16,8 +20,8 @@ export function DicemarchHowToPlayPage() {
         <Link to={DICEMARCH_PATH}>← Back to the game</Link>
         <h1 style={{ marginTop: 22 }}>How to play Dicemarch</h1>
         <p>
-          You have eight rounds to take as much of the island as you can from two computer rivals. These are the
-          same rules that open from the question mark while you play.
+          You fight two computer rivals for an island. Play eight rounds for points, or a death match until one side
+          is left. The daily island is eight rounds by Classic rules, so start with those.
         </p>
         <img
           className="shot"
@@ -27,8 +31,8 @@ export function DicemarchHowToPlayPage() {
           alt="A Dicemarch island at night. Blue, red and gold troops face each other across dotted borders."
         />
 
-        <h2>Your turn</h2>
-        <div dangerouslySetInnerHTML={{ __html: listHtml(RULES) }} />
+        <h2>Classic rules</h2>
+        <div dangerouslySetInnerHTML={{ __html: listHtml(rulesFor(CLASSIC)) }} />
 
         <h2>One roll, step by step</h2>
         <p>
@@ -40,8 +44,15 @@ export function DicemarchHowToPlayPage() {
           one. Now you choose whether to roll again or stop.
         </p>
 
-        <h2>The cards</h2>
-        <div dangerouslySetInnerHTML={{ __html: listHtml(CARD_RULES) }} />
+        <h2>Omen rules</h2>
+        <p>Everything works as in Classic, except for this.</p>
+        <div dangerouslySetInnerHTML={{ __html: listHtml(OMEN_RULES) }} />
+        <h2>The Omen cards</h2>
+        <div dangerouslySetInnerHTML={{ __html: listHtml(cardRules(OMEN)) }} />
+
+        <h2>Ways to play</h2>
+        <p>Tap the line under the game’s name to choose one. Today’s island keeps your place while you’re away.</p>
+        <div dangerouslySetInnerHTML={{ __html: listHtml(WAYS) }} />
 
         <h2>Days, streaks and scores</h2>
         <p>

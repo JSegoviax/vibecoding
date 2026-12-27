@@ -3,13 +3,13 @@
 import { isTableName } from './profile.js';
 import { daysBetween } from './day.js';
 
-// `referee(day, moves, v)` belongs to the game: it returns { score } or throws.
-// `v` is the rules version the game was played under.
+// `referee(day, moves, v, rules)` belongs to the game: it returns { score } or throws.
+// `rules` and `v` say which set of rules, and which version of it, the game was played under.
 export function checkEntry(entry, referee, today) {
   if (!entry || !isTableName(entry.name)) return { ok: false, why: 'name' };
   if (!/^\d{4}-\d\d-\d\d$/.test(entry.day) || Math.abs(daysBetween(entry.day, today)) > 1) return { ok: false, why: 'day' };
   if (!Array.isArray(entry.moves) || entry.moves.length > 2000) return { ok: false, why: 'moves' };
-  try { return { ok: true, score: referee(entry.day, entry.moves, entry.v).score }; }
+  try { return { ok: true, score: referee(entry.day, entry.moves, entry.v, entry.rules).score }; }
   catch { return { ok: false, why: 'moves' }; }
 }
 export function rank(rows) {
@@ -29,7 +29,7 @@ export function makeLocalTable(store, game, referee) {
       if (!check.ok) return check;
       const days = all();
       if (days[entry.day]) return { ok: true, score: days[entry.day].score, first: false };
-      days[entry.day] = { name: entry.name, score: check.score, moves: entry.moves, v: entry.v };
+      days[entry.day] = { name: entry.name, score: check.score, moves: entry.moves, v: entry.v, rules: entry.rules };
       store.write(name, days);
       return { ok: true, score: check.score, first: true };
     },

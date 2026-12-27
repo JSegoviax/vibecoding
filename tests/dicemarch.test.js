@@ -1,6 +1,7 @@
 // Dicemarch's rules, rivals, islands and streaks. Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { newStreak, markDay, viewStreak } from '../src/daily/streak.js';
 import { award, SITE_BADGES } from '../src/daily/achievements.js';
 import { checkEntry, makeLocalTable, rank } from '../src/daily/table.js';
@@ -9,7 +10,8 @@ import { pickName, isTableName, FIRST, SECOND } from '../src/daily/profile.js';
 import { fromIndex, dayIndex } from '../src/daily/day.js';
 import * as E from '../src/dicemarch/engine.js';
 import * as G from '../src/dicemarch/game.js';
-import { playHouse, rivalTurn } from '../src/dicemarch/minds.js';
+import { bestTrade, playHouse, rivalTurn } from '../src/dicemarch/minds.js';
+import { CLASSIC, FIRST as FIRST_RULESET, OMEN } from '../src/dicemarch/rulesets.js';
 import { fitsThumb, makeShape, narrowest, CHANNEL } from '../src/dicemarch/shape.js';
 import { siegeOdds } from '../src/dicemarch/odds.js';
 const D = (n) => fromIndex(dayIndex('2026-12-26') + n);
@@ -42,11 +44,11 @@ test('names only come from the lists', () => {
   for (let i = 0; i < 200; i++) assert.ok(isTableName(pickName('x' + i)));
   assert.ok(!isTableName('Rude Word')); assert.ok(!isTableName('<b>Mossy</b> Otter')); assert.equal(new Set(FIRST).size * new Set(SECOND).size, 900);
 });
-const day = '2026-12-26', map = G.dailyMap(day), good = playHouse(map, 't', 'steady', [1, 2]).moves, entry = { name: 'Mossy Otter', day, moves: good, v: 5 };
+const day = '2026-12-26', map = G.dailyMap(day), good = playHouse(map, 't', 'steady', [1, 2]).moves, entry = { name: 'Mossy Otter', day, moves: good, rules: 'classic', v: 6 };
 test('the table works out scores itself and refuses bad entries', () => {
-  const r = checkEntry({ ...entry, score: 9999 }, G.referee, day); assert.ok(r.ok); assert.ok(r.score < 200);
+  const r = checkEntry({ ...entry, score: 9999 }, G.referee, day); assert.ok(r.ok); assert.ok(r.score < 250);
   const bad = (x) => assert.equal(checkEntry({ ...entry, ...x }, G.referee, day).ok, false);
-  bad({ name: 'A Rude' }); bad({ v: 4 }); bad({ day: '2026-12-20' }); bad({ moves: good.slice(0, 9) }); bad({ moves: [['hit', 0, 30]] }); bad({ moves: 'x' });
+  bad({ name: 'A Rude' }); bad({ v: 4 }); bad({ rules: 'first' }); bad({ rules: 'omen' }); bad({ rules: 'toString' }); bad({ day: '2026-12-20' }); bad({ moves: good.slice(0, 9) }); bad({ moves: [['hit', 0, 30]] }); bad({ moves: 'x' });
   bad({ moves: [['add', 0, 1e9]] }); bad({ moves: [['add', 0, -5]] }); bad({ moves: good.concat([['end']]) }); bad({ moves: [null] }); bad({ moves: [['card', 'levy']] }); bad({ moves: [['add', 0.5, 1]] });
 });
 test('only the first try of the day counts', () => {
@@ -67,14 +69,14 @@ test('500 days of maps are sound and the three starts are equal', () => {
     assert.equal(look(m.homes[0]), look(m.homes[1])); assert.equal(look(m.homes[1]), look(m.homes[2]));
   }
 });
-test('same day, same everything', () => { assert.equal(G.referee(day, good, 5).score, G.referee(day, good, 5).score); assert.deepEqual(G.houseScores(map), G.houseScores(G.dailyMap(day))); });
+test('same day, same everything', () => { assert.equal(G.referee(day, good, 6, 'classic').score, G.referee(day, good, 6, 'classic').score); assert.deepEqual(G.houseScores(map), G.houseScores(G.dailyMap(day))); });
 
 // ---- Both sides roll ----
 test('the stated chance matches how often attacks really win, and every roll follows the rules', () => {
   // Every attack here is rolled until it's decided, because that is what the stated chance is about.
   const bins = Array.from({ length: 10 }, () => [0, 0, 0]); let fights = 0, ties = 0;
-  for (let i = 0; i < 260; i++) {
-    let s = E.newGame(E.makeMap('fc' + i, 1 + (i % 5)));
+  for (let i = 0; i < 220; i++) {
+    let s = E.newGame(E.makeMap('fc' + i, 1 + (i % 5), { rules: i % 2 ? OMEN : CLASSIC }));
     while (!s.over) {
       const { moves } = rivalTurn(s, { style: ['bold', 'rookie', 'steady'][s.seat], think: [0, 0] }), seat = s.seat;
       for (const m of moves) {
@@ -162,4 +164,57 @@ test('on 365 daily islands every land fits a thumb and lands that can’t fight 
     for (const b of pairs) { assert.ok(m.near[b.a].includes(b.b)); const p = b.d.slice(1).split('L').map((x) => x.split(' ').map(Number)); short = Math.min(short, p.slice(1).reduce((l, q, k) => l + Math.hypot(q[0] - p[k][0], q[1] - p[k][1]), 0)); }
   }
   assert.ok(short > 14, 'shortest shared border ' + short.toFixed(1));
+});
+
+// ---- Two sets of rules, and death matches ----
+const give = (s, seat, cards) => ({ ...s, hands: s.hands.map((h, i) => (i === seat ? cards : h)) });
+test('matches saved under the first rules still replay exactly', () => {
+  for (const m of JSON.parse(readFileSync(new URL('./dicemarch-first-rules.json', import.meta.url)))) {
+    const set = G.rulesOf(m); assert.equal(set, FIRST_RULESET); const end = G.replay(G.dailyMap(m.day, set), m.moves);
+    assert.equal(end.owner.join(), m.owner); assert.equal(end.troops.join(), m.troops); assert.equal(G.referee(m.day, m.moves, m.v).score, m.score);
+  }
+  assert.equal(G.rulesOf({ v: 4 }), null); assert.equal(G.rulesOf({ v: 6, rules: 'nope' }), null); assert.equal(G.rulesOf({ v: 6, rules: 'omen' }), OMEN);
+});
+test('trade-ins grow as in Risk, for everyone at the table', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(E.tradeWorth), [4, 6, 8, 10, 12, 15, 20, 25]);
+  const set = ['foot:0', 'foot:1', 'foot:2']; let s = give(E.newGame(map), 0, set), n = s.muster; s = E.act({ ...s, trades: 3 }, ['trade', ...set]); assert.equal(s.muster, n + 10); assert.equal(s.trades, 4); assert.deepEqual(s.hands[0], []);
+});
+test('a Classic set is three of a kind or one of each, and a wild card fills any gap', () => {
+  const ok = (k) => CLASSIC.isSet(k.split(' '));
+  for (const k of ['foot foot foot', 'foot horse cannon', 'wild foot foot', 'wild foot horse', 'wild wild cannon', 'wild wild wild']) assert.ok(ok(k), k);
+  for (const k of ['foot foot horse', 'cannon horse cannon']) assert.ok(!ok(k), k);
+  const s = give(E.newGame(map), 0, ['foot:1', 'foot:2', 'horse:3', 'foot:4']); assert.throws(() => E.act(s, ['trade', 'foot:1', 'foot:2', 'horse:3'])); assert.throws(() => E.act(s, ['trade', 'foot:1', 'foot:1', 'foot:2'])); assert.throws(() => E.act(s, ['trade', 'foot:1', 'foot:2'])); assert.throws(() => E.act(s, ['trade', 'foot:1', 'foot:2', 'foot:9'])); assert.throws(() => E.act(s, ['card', 'foot:1']));
+  assert.deepEqual(bestTrade(s).cards, ['foot:1', 'foot:2', 'foot:4']);
+});
+test('a card you trade in puts two troops on its land only if you own it', () => {
+  for (const rules of [CLASSIC, OMEN]) {
+    const m = E.makeMap('own', 3, { rules }), k = Object.keys(rules.cards)[0], s0 = E.newGame(m), [a, b] = E.landsOf(s0, 0), c = E.landsOf(s0, 1)[0], cards = [a, c, a].map((l) => k + ':' + l), s = E.act(give(s0, 0, cards.concat(k + ':' + b)), ['trade', ...cards]);
+    assert.equal(s.troops[a], s0.troops[a] + 4); assert.equal(s.troops[b], s0.troops[b]); assert.equal(s.troops[c], s0.troops[c]); assert.equal(s.muster, s0.muster + 4);
+  }
+});
+test('Classic trades come before the first attack, Omen trades any time, and five cards have to be traded', () => {
+  for (const rules of [CLASSIC, OMEN]) {
+    const m = E.makeMap('when', 3, { rules }), k = Object.keys(rules.cards)[0], cards = [1, 2, 3].map((l) => k + ':' + l), a = m.homes[0], base = E.newGame(m), b = m.near[a].find((n) => base.owner[n] !== 0);
+    let s = give({ ...base, muster: 0, troops: base.troops.map((n, i) => (i === a ? 9 : n)) }, 0, cards); s = E.act(s, ['hit', a, b]); while (s.siege) s = E.act(s, ['hit', a, b]);
+    if (rules === OMEN) assert.equal(E.act(s, ['trade', ...cards]).hands[0].length, 0); else assert.throws(() => E.act(s, ['trade', ...cards]), /before you attack/);
+    const full = give(base, 0, cards.concat(cards.slice(0, 2))); assert.throws(() => E.act(full, ['add', a, 1]), /Trade in/); assert.equal(E.act(E.act(full, ['trade', ...cards]), ['add', a, 1]).troops[a], base.troops[a] + 1);
+  }
+});
+test('knocking a rival out brings their cards, and too many are traded at once', () => {
+  const base = E.newGame(map), a = map.homes[0], b = map.near[a].find((n) => map.owner[n] !== 0);
+  let s = { ...base, muster: 0, owner: base.owner.map((o, i) => (i === b ? 1 : o === 1 ? 2 : o)), troops: base.troops.map((n, i) => (i === a ? 40 : i === b ? 1 : n)), hands: [['foot:1', 'foot:2', 'foot:3'], ['foot:4', 'horse:5', 'foot:6'], []] };
+  do s = E.act(s, ['hit', a, b]); while (s.siege); assert.deepEqual(s.out, [1]); assert.equal(s.hands[0].length, 6); assert.deepEqual(s.hands[1], []); assert.ok(E.mustTrade(s)); s = E.act(s, ['in', 5]);
+  assert.throws(() => E.act(s, ['end'])); s = E.act(s, ['trade', 'foot:1', 'foot:2', 'foot:3']); assert.equal(s.muster, 4); assert.ok(!E.mustTrade(s));
+});
+test('death matches end with one side standing, and nobody ever holds up a turn with a full hand', () => {
+  const rounds = []; let trades = 0;
+  for (let i = 0; i < 80; i++) {
+    const m = E.makeMap('dm' + i, 3, { rules: i % 2 ? OMEN : CLASSIC, death: true }); m.watch = true; let s = E.newGame(m);
+    while (!s.over) { const seat = s.seat, t = rivalTurn(s, { style: ['steady', 'bold'][(i + seat) % 2], think: [0, 0] }); trades += t.moves.filter((x) => x[0] === 'trade').length; s = t.state; assert.ok(s.round < 100, 'island ' + i); assert.ok(s.over || s.hands[seat].length <= 6); }
+    assert.equal(s.out.length, 2); assert.equal(new Set(s.owner.filter((o) => o !== E.NEUTRAL)).size, 1); assert.equal(s.owner.find((o) => o !== E.NEUTRAL), s.won); rounds.push(s.round);
+  }
+  rounds.sort((x, y) => x - y); assert.ok(rounds[40] < 16, 'half end by round ' + rounds[40]); assert.ok(trades > 150);
+});
+test('a death match is over for you when your last land falls', () => {
+  let lost = 0; for (let i = 0; i < 12; i++) { const end = playHouse(G.freeMap(i, 5, CLASSIC, true), 'pip', 'rookie', [0, 0]).state; if (end.out.includes(0)) { lost++; assert.ok(end.over); assert.notEqual(end.won, 0); } } assert.ok(lost > 3);
 });

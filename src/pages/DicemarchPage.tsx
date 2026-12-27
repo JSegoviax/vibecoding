@@ -42,18 +42,27 @@ export function DicemarchPage() {
         <p>
           Dicemarch is a free strategy game of land and dice. You and two computer rivals each start with three
           lands on an island of 37. Place your troops, pick a border to cross, and roll your dice against theirs.
-          The most points after eight rounds wins.
+          Take a land and you draw a card, and three cards trade in for more troops.
         </p>
         <p>
           If you know Risk, you know the battles: up to three dice against two, and ties go to the defender. Here
-          the ground matters too. Hills, keeps and high walls give a defender more dice, and you see your chance
-          of winning before you roll.
+          the ground matters too. Hills and keeps give a defender more dice, and you see your chance of winning
+          before you roll.
+        </p>
+        <h2>Eight rounds or a fight to the end</h2>
+        <p>
+          A match of eight rounds goes to whoever has the most points. A death match has no round limit and no
+          points: the last one standing wins.
+        </p>
+        <p>
+          You can play either one by two sets of rules. Classic is the closest to Risk. In Omen rules every card
+          also has a power, so you choose between using it now and saving it for troops.
         </p>
         <h2>The same island for everyone</h2>
         <p>
           Each day has its own island, with the same rivals and the same dice waiting for everyone who plays it.
-          Mondays are calm and Sundays are a storm. Your first try of the day is the one that counts, and free
-          islands are there whenever you want another.
+          Mondays are calm and Sundays are a storm. It’s eight rounds of Classic, and your first try of the day is the
+          one that counts.
         </p>
         <h2>Good to know</h2>
         <p>There are no ads, nothing to download and no account to make. It plays on a phone, a tablet or a computer.</p>

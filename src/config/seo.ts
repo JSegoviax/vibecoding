@@ -34,7 +34,7 @@ const OMENSTEAD_DESCRIPTION =
   'Play a free Catan-style hex board game in your browser, solo against 1 to 3 computer opponents or online with friends. No ads, no download, no sign-up.'
 
 const DICEMARCH_DESCRIPTION =
-  'Conquer a new island every day. A free, Risk-style strategy game with dice battles against two computer rivals. No ads, no download, no sign-up.'
+  'Conquer a new island every day. A free, Risk-style dice strategy game against two computer rivals, with cards to trade in and death matches. No ads, no sign-up.'
 
 const DICEMARCH_IMAGE = {
   url: `${SITE_URL}/dicemarch-share.png`,
@@ -123,7 +123,7 @@ export const PAGES: PageSeo[] = [
     path: `${DICEMARCH_PATH}/how-to-play`,
     title: 'How to Play Dicemarch: Turns, Dice, Cards and Scoring',
     description:
-      'The rules of Dicemarch: placing troops, rolling three dice against two, hills, keeps and high walls, the four cards, points, and how streaks work.',
+      'The rules of Dicemarch: placing troops, rolling three dice against two, trading in cards, Classic and Omen rules, death matches, points and streaks.',
     lastmod: '2026-12-27',
     image: DICEMARCH_IMAGE,
     source: 'src/pages/DicemarchHowToPlayPage.tsx',

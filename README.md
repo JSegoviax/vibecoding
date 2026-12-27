@@ -68,10 +68,10 @@ Open the URL shown (usually `http://localhost:5173`).
 
 One player against two computer rivals, on a new island every day. It is plain JavaScript with no dependencies, and React only gives it a page to draw on.
 
-- **`src/dicemarch/`** – `engine.js` (rules), `odds.js` (exact chances), `minds.js` (rivals), `shape.js` and `look.js` (the drawn island), `ui.js` (the page), `rules.js` (how to play, used by the game and its own page).
+- **`src/dicemarch/`** – `engine.js` (how a match works), `rulesets.js` (Classic and Omen rules, and the first rules for matches saved back then), `odds.js` (exact chances), `minds.js` (rivals), `shape.js` and `look.js` (the drawn island), `ui.js` (the page), `rules.js` (how to play, used by the game and its own page).
 - **`src/daily/`** – what any daily game can share: seeded luck, days, saves, streaks, badges and the score table. Everything is kept in the player's browser.
 - Every island, roll and rival comes from the day's seed, so everyone gets the same game. A finished match is a list of moves that can be replayed and scored again.
-- `npm test` checks the rules, the odds against thousands of simulated attacks, and a year of islands.
+- `npm test` checks the rules, the odds against thousands of simulated attacks, that death matches end, and a year of islands.
 
 ---
 

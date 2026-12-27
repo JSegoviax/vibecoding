@@ -38,7 +38,7 @@ function token(o, n, x, y) {
   let t = `<ellipse cx="${f1(x + 1.5)}" cy="${f1(y + r * 0.85)}" rx="${r}" ry="5" fill="#000" opacity=".45"/>`;
   for (let i = 0; i < high; i++) t += `<path d="${hex(x, y + 3 - i * 3, r)}" fill="${c.edge}"/><path d="${hex(x, y - i * 3, r)}" fill="${c.token}"/>`;
   const top = y - (high - 1) * 3;
-  return t + `<path d="${hex(x, top, r - 1.2)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1"/><path d="${SIGIL[o](x, top - 8.2, 3)}" fill="${c.ink}"/><text class="num" x="${f1(x)}" y="${f1(top + 8)}" font-size="${n > 9 ? 13.8 : 15}" fill="${c.ink}">${n}</text>`;
+  return t + `<path d="${hex(x, top, r - 1.2)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1"/><path d="${SIGIL[o](x, top - 8.2, 3)}" fill="${c.ink}"/><text class="num" x="${f1(x)}" y="${f1(top + 8)}" font-size="${n > 99 ? 11 : n > 9 ? 13.8 : 15}" fill="${c.ink}">${n}</text>`;
 }
 
 // The board is drawn once per island. After that only what changed is touched,
@@ -174,6 +174,8 @@ export function makeBoard(host, map) {
       }
       let over = '', top = '';
       s.walls.forEach((w, i) => { if (w >= 0) over += `<g clip-path="url(#c${i})"><use href="#p${i}" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="4 3" stroke-opacity=".55"/></g>`; });
+      // The lands your cards name.
+      for (const [i, own] of ui.named || []) over += `<g class="named" clip-path="url(#c${i})"><use href="#p${i}" fill="#b79cff" fill-opacity="${own ? 0.34 : 0.2}" stroke="#b79cff" stroke-width="9"/></g>`;
       if (ui.flash !== null && ui.flash !== undefined) over += `<use class="flash" href="#p${ui.flash}" fill="#fff"/>`;
       for (const i of ui.can) if (s.owner[i] !== 0) over += `<g clip-path="url(#c${i})"><use href="#p${i}" fill="#fff" fill-opacity=".17" stroke="#fff" stroke-width="5" stroke-dasharray="5 4"/></g>`;
       if (ui.from !== null) over += `${[[14, 0.1], [10, 0.16], [7, 0.25]].map(([w, a]) => `<use href="#p${ui.from}" fill="none" stroke="#fff" stroke-opacity="${a}" stroke-width="${w}" stroke-linejoin="round"/>`).join('')}<use href="#p${ui.from}" fill="#fff" fill-opacity=".2"/><use href="#p${ui.from}" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/>`;
@@ -226,6 +228,10 @@ export const flameSvg = () => '<svg viewBox="0 0 20 26" aria-hidden="true"><path
 export const starSvg = (on) => `<svg class="star${on ? ' on' : ''}" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-11 3.2-3.8 11-3.2 5 1.9 7 9.5 0 5.4-7 9.5-5 1.9-11-3.2-3.2-3.8Z"/></svg>`;
 export const badgeSvg = (on) => `<svg class="medal${on ? ' on' : ''}" viewBox="-20 -20 40 40" aria-hidden="true"><path class="rib" d="M-9 4-12 19-5 15 0 19 5 15 12 19 9 4Z"/><path class="disc" d="${hex(0, -3, 15)}"/>${on ? '<path class="tick" d="M-6-3-1 2 7-8"/>' : '<circle class="dot" cy="-3" r="3"/>'}</svg>`;
 const CARD_ART = {
+  foot: '<path d="M-8.500-10h2.200V10h-2.200Z"/><circle cx="2" cy="-6" r="3.700"/><path d="M-4 10V4.500a6 6 0 0 1 12 0V10Z"/>'.replace(/(\.\d)00/g, '$1'),
+  horse: '<path fill-rule="evenodd" d="M-6 10C-6 4-1.500 2-2.500-1.500L-7.500 1-10-2.500-3-9.500-2-11.500 0-9.500C6-9 9-3.500 8.500 10ZM-2.800-6.600a1.300 1.300 0 1 0 .1 0Z"/>'.replace(/(\.\d)00/g, '$1'),
+  cannon: '<path d="M-11-1.500 7.500-9.500 10.500-3-6 5Z"/><circle cx="-2" cy="4.500" r="5" fill="none" stroke="currentColor" stroke-width="2.400"/><circle cx="-2" cy="4.500" r="1.700"/>'.replace(/(\.\d)00/g, '$1'),
+  wild: '<path d="M0-10.500 3-3.600 10.400-3 4.800 1.800 6.700 9 0 5.100-6.700 9-4.800 1.800-10.400-3-3-3.600Z"/>',
   levy: '<path d="M-9 9V1l4-3 4 3v8ZM1 9V1l4-3 4 3v8Z"/><circle cx="-5" cy="-6" r="3"/><circle cx="5" cy="-6" r="3"/>',
   charm: '<path fill-rule="evenodd" d="M-9-9H9V9H-9ZM-5-5.5v3h3v-3Zm7 0v3h3v-3ZM-5-1.500v3h3v-3Zm7 0v3h3v-3ZM-5 2.500v3h3v-3Zm7 0v3h3v-3Z"/>'.replace(/(\.\d)00/g, '$1'),
   walls: '<path d="M-10 9V-6h4v3h4v-3h4v3h4v-3h4V9Z"/>',

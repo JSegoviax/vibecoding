@@ -4,6 +4,9 @@ export interface Rule {
   title: string
   text: string
 }
-export const RULES: Rule[]
-export const CARD_RULES: Rule[]
+import type { Ruleset } from './rulesets.js'
+export function rulesFor(set?: Ruleset, death?: boolean): Rule[]
+export function cardRules(set: Ruleset): Rule[]
+/** The two sets of rules and the two ways to end a match */
+export const WAYS: Rule[]
 export function listHtml(rules: Rule[]): string

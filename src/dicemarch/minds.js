@@ -1,7 +1,7 @@
 // How the computer players think. They know what you know:
 // the board and the odds. They never look at a die before it's rolled.
 import { makeRng } from '../daily/rng.js';
-import { act, forecast, income, landsOf, newGame, NEUTRAL, YOU } from './engine.js';
+import { act, forecast, income, kindOf, landOf, landsOf, canTrade, mustTrade, newGame, NEUTRAL, TRADE, tradeWorth, YOU } from './engine.js';
 
 const worth = (s, i) => 2 + (s.map.towns.has(i) ? 2.5 : 0) + (i === s.map.crown ? 5 : 0) + (s.map.hills.has(i) ? 0.5 : 0);
 const rivals = (s, i, me) => s.map.near[i].filter((n) => s.owner[n] !== me && s.owner[n] !== NEUTRAL);
@@ -33,10 +33,10 @@ export function weigh(s, seat) {
 // What an attack is worth on average, counting both how it could go well and badly.
 function hope(s, a, b, style, f = forecast(s, a, b)) {
   const me = s.seat, foe = s.owner[b] !== NEUTRAL;
-  let win = worth(s, b) - 0.7 * (f.able - f.left) + (foe ? style.fight + 0.3 * f.troops : 0);
+  let win = worth(s, b) - (style.spare || 0.7) * (f.able - f.left) + (foe ? style.fight + (style.grudge || 0.3) * f.troops : 0);
   if (foe && landsOf(s, s.owner[b]).length === 1) win += 14;
   // An attack that goes badly can be called off, so it rarely costs everyone.
-  const lose = 0.7 * (-0.7 * f.able + (foe ? 0.3 : 0.1) * (f.troops - f.held));
+  const lose = 0.7 * (-(style.spare || 0.7) * f.able + (foe ? style.grudge || 0.3 : 0.1) * (f.troops - f.held));
   // Leaving one troop behind next to a rival has a cost.
   const open = rivals(s, a, me).filter((n) => n !== b).length ? style.care * worth(s, a) * 0.3 : 0;
   return f.chance * win + (1 - f.chance) * lose - open;
@@ -52,7 +52,7 @@ function options(s, style, from = landsOf(s, s.seat)) {
 const top = (list) => list.reduce((m, h) => Math.max(m, h.v), 0);
 
 // After a win: how many hold the new land, and how many go back to where they marched from.
-function share(s, style) {
+function moveIn(s, style) {
   const [a, b] = s.split, all = s.troops[b];
   let best = all, bv = -1e9;
   for (const n of all < 5 ? [4, 3, 2, 1].filter((x) => x <= all) : [all, all - 1, Math.ceil(all / 2), 2, 1]) {
@@ -63,13 +63,38 @@ function share(s, style) {
   }
   return best;
 }
+const find = (s, kind) => s.hands[s.seat].find((c) => kindOf(c) === kind);
+// What a card is worth on its own, in troops. Wild cards are worth keeping for a later set.
+const WORTH = { levy: 3, charm: 1.2, gust: 1.2, walls: 0.8, wild: 0.5 };
+// The best three cards to trade in, and how much better that is than keeping them.
+export function bestTrade(s, seat = s.seat) {
+  const hand = s.hands[seat], n = hand.length;
+  let best = null;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
+    const cards = [hand[i], hand[j], hand[k]];
+    if (!s.map.rules.isSet(cards.map(kindOf))) continue;
+    const gain = tradeWorth(s.trades) + cards.reduce((m, c) => m + (s.owner[landOf(c)] === seat ? TRADE.land : 0) - (WORTH[kindOf(c)] || 0), 0);
+    if (!best || gain > best.gain) best = { cards, gain };
+  }
+  return best;
+}
+// What a card with a power is worth as a third of the next trade, if there's still time to make one.
+function share(s) {
+  const more = TRADE.cards - s.hands[s.seat].length;
+  return s.map.rules.lands && s.round + Math.max(0, more) <= s.map.rounds ? (tradeWorth(s.trades) + 2) / TRADE.cards : 0;
+}
 // Plays one full turn, deciding each step after seeing how the last one went.
-function turnOf(start, style, rng) {
+function turnOf(start, mood, rng) {
   let s = start;
+  // A long death match makes everyone bolder, so it doesn't settle into waiting.
+  const late = s.map.death ? Math.max(0, s.round - 8) : 0, style = late ? { ...mood, care: mood.care * Math.max(0.1, 1 - late * 0.1), nerve: Math.max(0.2, mood.nerve - late * 0.02), stop: mood.stop - late * 0.1, grudge: Math.min(0.75, 0.3 + late * 0.06), spare: Math.max(0.15, 0.7 - late * 0.04) } : mood;
   const moves = [], me = s.seat;
   const go = (m) => { s = act(s, m); moves.push(m); };
-  while (s.hands[me].includes('levy')) go(['card', 'levy']);
-  while (s.muster > 0) {
+  const cash = () => {
+    for (let t = bestTrade(s); t && canTrade(s) && (t.gain > 0 || mustTrade(s)); t = bestTrade(s)) go(['trade', ...t.cards]);
+    while (find(s, 'levy') && share(s) <= WORTH.levy) go(['card', find(s, 'levy')]);
+  };
+  const place = () => { while (s.muster > 0) {
     // Put troops where they open up the best attack, or shore up the most worried land.
     let best = null, bv = -1e9, need = s.muster;
     for (const a of landsOf(s, me)) {
@@ -88,13 +113,15 @@ function turnOf(start, style, rng) {
       }
     }
     go(['add', best, need]);
-  }
+  } };
+  cash();
+  place();
   while (s.marches > 0 && !s.over) {
     let list = options(s, style);
-    for (const [card, flag] of [['charm', 'six'], ['gust', 'still']]) if (s.hands[me].includes(card) && !s[flag]) {
+    for (const [card, flag] of [['charm', 'six'], ['gust', 'still']]) if (find(s, card) && !s[flag]) {
       // Worth a card if it makes a big difference to the best attack on offer.
       const lucky = options({ ...s, [flag]: true }, style);
-      if (top(lucky) > top(list) + style.thrift) { go(['card', card]); list = lucky; }
+      if (top(lucky) > top(list) + style.thrift + share(s) / 2) { go(['card', find(s, card)]); list = lucky; }
     }
     const best = list.map((h) => ({ ...h, v: h.v + rng.next() * style.noise })).sort((x, y) => y.v - x.v)[0];
     if (!best || best.v < style.stop) break;
@@ -102,7 +129,9 @@ function turnOf(start, style, rng) {
     // Keep rolling while it's still worth it.
     while (s.siege) { const f = forecast(s, best.a, best.b); if (f.chance < style.nerve * 0.85 || hope(s, best.a, best.b, style, f) < style.stop - 0.5) break; go(['hit', best.a, best.b]); }
     if (s.over) break;
-    if (s.split) { const n = share(s, style); if (n < s.troops[s.split[1]]) go(['in', n]); }
+    if (s.split) { const n = moveIn(s, style); if (n < s.troops[s.split[1]]) go(['in', n]); }
+    // Knocking a rival out brings their cards. Trade them in now, while there are attacks left.
+    if (s.map.rules.lands && s.beat[me] > start.beat[me] && s.hands[me].length >= TRADE.cards && canTrade(s)) { cash(); place(); }
   }
   if (s.over) return { state: s, moves };
   // Bring idle troops to the front.
@@ -112,9 +141,9 @@ function turnOf(start, style, rng) {
     const idle = landsOf(s, me).filter((i) => !front(i) && s.troops[i] > 1).sort((a, b) => s.troops[b] - s.troops[a])[0];
     if (idle !== undefined) for (const t of landsOf(s, me).filter(front).sort((a, b) => need(b) - need(a))) { try { go(['go', idle, t]); break; } catch { /* not joined */ } }
   }
-  if (s.hands[me].includes('walls')) {
+  if (find(s, 'walls') && share(s) <= WORTH.levy) {
     const t = landsOf(s, me).sort((a, b) => need(b) - need(a))[0];
-    if (danger(s, t) > 0.45) go(['card', 'walls', t]);
+    if (danger(s, t) > 0.45) go(['card', find(s, 'walls'), t]);
   }
   go(['end']);
   return { state: s, moves };
