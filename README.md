@@ -72,6 +72,7 @@ Open the URL shown (usually `http://localhost:5173`).
 
 ## Project structure (high level)
 
+- **`src/config/shelf.ts`** – What each game's box on the homepage says and looks like. Games come from `src/config/games.ts`; pictures go in `public/home/`.
 - **`src/pages/`** – Routes: home, single-player game (`SettlersGamePage`), multiplayer lobby and game, how-to-play, FAQ.
 - **`src/game/`** – Core: `state.ts` (create state, roll order, setup), `logic.ts` (build costs, placement rules, production, robber, trade rate, longest road), `ai.ts` (AI setup/turn/trade, player-trade evaluation), `omens.ts` (Omens deck and effects), `board.ts` / `topology.ts` / `harbors.ts`.
 - **`src/components/`** – `HexBoard`, `ZoomableBoard`, `PlayerResources`, `VictoryPointTracker`, `MultiplayerGame`, `MultiplayerLobby`, etc.

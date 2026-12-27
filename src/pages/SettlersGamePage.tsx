@@ -71,6 +71,7 @@ import type { GameState, PlayerId } from '../game/types'
 import { TERRAIN_LABELS } from '../game/terrain'
 import { trackEvent } from '../utils/analytics'
 import { OMENSTEAD_PATH } from '../config/games'
+import { SOLO_PARAM, SOLO_VALUE } from '../config/shelf'
 import { getPageSeo } from '../config/seo'
 
 const LOBBY_PATH = `${OMENSTEAD_PATH}/lobby`
@@ -86,6 +87,11 @@ function getSetupPlayerIndex(state: GameState): number {
 function updateGameState(g: GameState | null, updater: (state: GameState) => GameState): GameState | null {
   if (!g) return g
   return updater(g)
+}
+
+/** True when the visitor came from a "Play solo" button */
+function wantsSolo(): boolean {
+  return new URLSearchParams(window.location.search).get(SOLO_PARAM) === SOLO_VALUE
 }
 
 type StartScreen = 'mode' | 'ai-count' | 'colors' | 'multiplayer' | 'game'
@@ -147,8 +153,10 @@ export function SettlersGamePage() {
     return () => document.body.classList.remove('settlers-game-active')
   }, [game])
 
-  // Check for saved single-player game on mount; show resume prompt instead of auto-restoring
+  // Check for saved single-player game on mount; show resume prompt instead of auto-restoring.
+  // "Play solo" on the homepage skips the first menu, unless there is a game to resume.
   useEffect(() => {
+    if (wantsSolo()) setStartScreen('ai-count')
     try {
       const raw = localStorage.getItem(SINGLE_PLAYER_STORAGE_KEY)
       if (!raw) return
@@ -157,6 +165,7 @@ export function SettlersGamePage() {
       const hasWinner = parsed.players.some((p: { victoryPoints?: number }) => (p.victoryPoints ?? 0) >= 10)
       if (hasWinner) return
       setPendingRestoreGame(parsed)
+      setStartScreen('mode')
     } catch {
       /* ignore corrupted or invalid saved state */
     }
@@ -541,6 +550,7 @@ export function SettlersGamePage() {
                   onClick={() => {
                     try { localStorage.removeItem(SINGLE_PLAYER_STORAGE_KEY) } catch { /* ignore */ }
                     setPendingRestoreGame(null)
+                    if (wantsSolo()) setStartScreen('ai-count')
                   }}
                   style={{
                     padding: '12px 20px',

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -10 320 300" role="img" aria-label="A bored knight resting its head on one hand">
+  <g stroke="#2A1A0A" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- body -->
+    <path fill="#8E9AA6" d="M70 262c0-46 26-70 78-70s80 24 80 70z"/>
+    <path fill="#C17D5B" d="M112 262v-58c10-6 62-6 74 0v58z"/>
+    <path fill="#FFFBF0" stroke-width="4" d="m149 216 15 9v17l-15 9-15-9v-17z"/>
+    <!-- head, tipped onto the hand -->
+    <g transform="rotate(11 150 130)">
+      <path fill="#C17D5B" d="M140 40c-8-30-46-38-72-20-22 15-24 44-14 66 4-14 12-20 20-22-4 10-3 18 1 26 6-20 20-30 38-32 14-2 24-6 27-18z"/>
+      <path fill="#B9C3CC" d="M84 118c0-50 26-82 66-82s66 32 66 82v56c0 10-6 16-14 20-30 13-74 13-104 0-8-4-14-10-14-20z"/>
+      <path fill="#D5DCE2" stroke="none" d="M98 116c0-36 14-58 36-66-10 16-15 36-15 62v72c-10-2-21-6-21-14z"/>
+      <path fill="#2A1A0A" d="M96 104h108c4 0 6 2 6 6v24c0 4-2 6-6 6H96c-4 0-6-2-6-6v-24c0-4 2-6 6-6z"/>
+      <!-- eyes, half shut -->
+      <g stroke="none">
+        <circle cx="124" cy="123" r="14" fill="#FFFBF0"/><circle cx="178" cy="123" r="14" fill="#FFFBF0"/>
+        <circle cx="129" cy="128" r="6" fill="#2A1A0A"/><circle cx="183" cy="128" r="6" fill="#2A1A0A"/>
+        <path fill="#8E9AA6" d="M109 122a15 15 0 0 1 30 0zM163 122a15 15 0 0 1 30 0z"/>
+      </g>
+      <path fill="none" d="M109 123h30M163 123h30" stroke-width="3.5"/>
+      <path fill="none" d="M150 37v66M150 141v18" stroke-width="4"/>
+      <!-- air holes that read as a flat mouth -->
+      <path fill="none" d="M128 172h6M144 173h12M166 172h6" stroke-width="6"/>
+    </g>
+    <g transform="translate(-9 -4)">
+    <path fill="#B9C3CC" d="M214 270c-3-30-2-44 2-60l34 2c5 18 6 40 4 66z"/>
+    <path fill="#8E9AA6" d="M208 208l48 2-3-16-42-2z"/>
+    <path fill="#B9C3CC" d="M206 170c2-10 12-14 22-12 14 2 26 8 27 20 1 9-2 14-4 18h-40c-5-7-7-16-5-26z"/>
+    <path fill="none" d="M222 160c-3 6-3 11 0 16M236 163c-3 5-3 10 0 15" stroke-width="4"/>
+    </g>
+    <!-- other hand, lying on the table by a die -->
+    <path fill="#B9C3CC" d="M44 262c-4-18 10-28 30-27l38 3c12 1 16 24 4 24z"/>
+    <path fill="none" d="M52 246c-3 4-4 9-3 14M66 243c-3 5-4 11-3 17" stroke-width="4"/>
+    <g transform="rotate(-10 285 238)"><rect x="268" y="222" width="36" height="36" rx="7" fill="#FFFBF0"/><circle cx="286" cy="240" r="4.5" fill="#C0392B" stroke="none"/></g>
+  </g>
+</svg>

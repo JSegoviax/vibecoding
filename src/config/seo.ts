@@ -6,6 +6,7 @@
  * To add a page: add its <Route> in App.tsx, then add an entry here.
  * Pages that are not listed (multiplayer rooms, the lobby) are served with noindex.
  */
+import { getShelf, homeDescription } from './shelf'
 import { LATEST_CHANGELOG_DATE } from '../data/changelog'
 import { FORMER_GAME_NAME, FORMER_SITE_NAME, OMENSTEAD_PATH, SITE_NAME } from './games'
 
@@ -30,8 +31,7 @@ export const PAGES: PageSeo[] = [
   {
     path: '/',
     title: 'Boredknightly: Free Board Games to Play Online',
-    description:
-      'Bored? Come play a while. Free board games that run in your browser. Play Omenstead, a Catan-style game, against the computer or with friends. No ads, no sign-up.',
+    description: homeDescription(),
     lastmod: '2026-12-26',
     jsonLd: [
       {
@@ -41,6 +41,17 @@ export const PAGES: PageSeo[] = [
         alternateName: FORMER_SITE_NAME,
         url: `${SITE_URL}/`,
         description: 'Free board games to play in the browser.',
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: `Games on ${SITE_NAME}`,
+        itemListElement: getShelf().map((game, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: game.name,
+          url: `${SITE_URL}${game.path}`,
+        })),
       },
     ],
   },
