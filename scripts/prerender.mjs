@@ -60,6 +60,27 @@ if (!template.includes(ROOT_DIV) || !SEO_BLOCK.test(template)) {
 const page = (head, rootDiv) =>
   template.replace(SEO_BLOCK, () => head).replace(ROOT_DIV, () => rootDiv)
 
+const manifest = JSON.parse(await readFile(path.join(dist, '.vite', 'manifest.json'), 'utf8'))
+
+/** Links to the files that a page loads for itself, for its <head>. See `source` in seo.ts. */
+function filesHtml(source) {
+  if (!manifest[source]) throw new Error(`No built files for ${source}`)
+  const css = new Set()
+  const js = new Set()
+  const visit = (key) => {
+    const chunk = manifest[key]
+    if (chunk.isEntry || js.has(chunk.file)) return
+    js.add(chunk.file)
+    chunk.css?.forEach((file) => css.add(file))
+    chunk.imports?.forEach(visit)
+  }
+  visit(source)
+  return [
+    ...[...css].map((file) => `<link rel="stylesheet" crossorigin href="/${file}" />`),
+    ...[...js].map((file) => `<link rel="modulepreload" crossorigin href="/${file}" />`),
+  ].join('\n    ')
+}
+
 async function write(file, contents) {
   const target = path.join(dist, file)
   await mkdir(path.dirname(target), { recursive: true })
@@ -69,12 +90,14 @@ async function write(file, contents) {
 for (const seo of PAGES) {
   const body = await renderToHtml(createPage(seo.path))
   const file = seo.path === '/' ? 'index.html' : `${seo.path.slice(1)}.html`
-  await write(file, page(headHtml(seo, true), `<div id="root" data-prerendered="${seo.path}">${body}</div>`))
+  const head = [headHtml(seo, true), seo.source && filesHtml(seo.source)].filter(Boolean).join('\n    ')
+  await write(file, page(head, `<div id="root" data-prerendered="${seo.path}">${body}</div>`))
 }
 const notFound = await renderToHtml(createPage(NOT_FOUND.path))
 await write('404.html', page(headHtml(NOT_FOUND, false), `<div id="root">${notFound}</div>`))
 await write('app-shell.html', page(headHtml(APP_SHELL, false), ROOT_DIV))
 await write('sitemap.xml', sitemapXml())
 await rm(temp, { recursive: true, force: true })
+await rm(path.join(dist, '.vite'), { recursive: true, force: true })
 
 console.log(`Prerendered ${PAGES.length} pages, 404.html, app-shell.html and sitemap.xml`)

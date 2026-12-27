@@ -8,7 +8,7 @@
  */
 import { getShelf, homeDescription } from './shelf'
 import { LATEST_CHANGELOG_DATE } from '../data/changelog'
-import { FORMER_GAME_NAME, FORMER_SITE_NAME, OMENSTEAD_PATH, SITE_NAME } from './games'
+import { DICEMARCH_PATH, FORMER_GAME_NAME, FORMER_SITE_NAME, OMENSTEAD_PATH, SITE_NAME } from './games'
 
 export const SITE_URL = 'https://boredknightly.com'
 
@@ -21,11 +21,26 @@ export interface PageSeo {
   description: string
   /** Date the words on the page last changed (YYYY-MM-DD). Update it when they do. */
   lastmod: string
+  /** The picture shown when someone shares the page, 1200 by 630. Without one, the site's own is used. */
+  image?: { url: string; alt: string }
+  /**
+   * The page's source file, for pages with a stylesheet of their own. The build then links that
+   * stylesheet and preloads the scripts, so the page never shows unstyled while it loads.
+   */
+  source?: string
   jsonLd?: object[]
 }
 
 const OMENSTEAD_DESCRIPTION =
   'Play a free Catan-style hex board game in your browser, solo against 1 to 3 computer opponents or online with friends. No ads, no download, no sign-up.'
+
+const DICEMARCH_DESCRIPTION =
+  'Conquer a new island every day. A free, Risk-style dice strategy game against two computer rivals, with cards to trade in and death matches. No ads, no sign-up.'
+
+const DICEMARCH_IMAGE = {
+  url: `${SITE_URL}/dicemarch-share.png`,
+  alt: 'Dicemarch: blue, red and gold armies on a glowing island at night, with three dice rolled against two',
+}
 
 export const PAGES: PageSeo[] = [
   {
@@ -89,6 +104,42 @@ export const PAGES: PageSeo[] = [
     ],
   },
   {
+    path: DICEMARCH_PATH,
+    title: 'Dicemarch: Free Daily Risk-Style Dice Strategy Game',
+    description: DICEMARCH_DESCRIPTION,
+    lastmod: '2026-12-27',
+    image: DICEMARCH_IMAGE,
+    source: 'src/pages/DicemarchPage.tsx',
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': ['VideoGame', 'WebApplication'],
+        name: 'Dicemarch',
+        url: `${SITE_URL}${DICEMARCH_PATH}`,
+        image: DICEMARCH_IMAGE.url,
+        description: DICEMARCH_DESCRIPTION,
+        genre: ['Strategy', 'Board game', 'Dice game'],
+        gamePlatform: 'Web browser',
+        applicationCategory: 'GameApplication',
+        operatingSystem: 'Any',
+        browserRequirements: 'Requires JavaScript',
+        playMode: 'SinglePlayer',
+        numberOfPlayers: { '@type': 'QuantitativeValue', value: 1 },
+        isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      },
+    ],
+  },
+  {
+    path: `${DICEMARCH_PATH}/how-to-play`,
+    title: 'How to Play Dicemarch: Turns, Dice, Cards and Scoring',
+    description:
+      'The rules of Dicemarch: placing troops, rolling three dice against two, trading in cards, Classic and Omen rules, death matches, points and streaks.',
+    lastmod: '2026-12-27',
+    image: DICEMARCH_IMAGE,
+    source: 'src/pages/DicemarchHowToPlayPage.tsx',
+  },
+  {
     path: '/how-to-play',
     title: 'How to Play Omenstead: Rules, Costs and Omen Cards',
     description:
@@ -111,8 +162,8 @@ export const PAGES: PageSeo[] = [
   },
   {
     path: '/changelog',
-    title: 'Changelog: What Is New in Omenstead',
-    description: 'Updates to Omenstead by date: new features, rule changes, art and fixes.',
+    title: 'Changelog: What Is New on Boredknightly',
+    description: 'Updates to the games on Boredknightly by date: new games, features, rule changes, art and fixes.',
     lastmod: LATEST_CHANGELOG_DATE,
   },
 ]
@@ -146,6 +197,7 @@ const escapeHtml = (s: string) =>
 export function headHtml(page: Omit<PageSeo, 'lastmod'>, indexable: boolean): string {
   const title = escapeHtml(page.title)
   const description = escapeHtml(page.description)
+  const image = page.image ?? { url: SHARE_IMAGE, alt: SHARE_IMAGE_ALT }
   const tags = [`<title>${title}</title>`, `<meta name="description" content="${description}" />`]
   if (indexable) {
     const url = `${SITE_URL}${page.path}`
@@ -161,10 +213,10 @@ export function headHtml(page: Omit<PageSeo, 'lastmod'>, indexable: boolean): st
     '<meta property="og:locale" content="en_US" />',
     `<meta property="og:title" content="${title}" />`,
     `<meta property="og:description" content="${description}" />`,
-    `<meta property="og:image" content="${SHARE_IMAGE}" />`,
+    `<meta property="og:image" content="${image.url}" />`,
     '<meta property="og:image:width" content="1200" />',
     '<meta property="og:image:height" content="630" />',
-    `<meta property="og:image:alt" content="${escapeHtml(SHARE_IMAGE_ALT)}" />`,
+    `<meta property="og:image:alt" content="${escapeHtml(image.alt)}" />`,
     '<meta name="twitter:card" content="summary_large_image" />'
   )
   for (const data of page.jsonLd ?? []) {
