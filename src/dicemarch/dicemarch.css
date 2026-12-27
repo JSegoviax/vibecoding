@@ -900,7 +900,8 @@
 /* The rules can run past a phone's screen, so the button to start playing stays in reach. */
 .dm #how .btn.go {
   position: sticky;
-  bottom: 14px;
+  bottom: 16px;
+  box-shadow: 0 3px 0 var(--goedge), 0 0 0 16px var(--panel);
 }
 
 /* ---- Under the game, and the How to play page ---- */
@@ -981,6 +982,13 @@
 /* The page behind the game, so nothing pale shows when a phone bounces past the end. */
 body.dm-night {
   background: #10141f;
+}
+/* The other pages keep a margin around the edge. The map needs all of a phone's width. */
+body.dm-night #root {
+  padding: 0;
+}
+#root:has(> .dm) {
+  padding: 0;
 }
 
 @keyframes dm-bob{50%{transform:translateY(-2px)}}
