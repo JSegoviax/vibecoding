@@ -22,6 +22,8 @@ body:has(.shelf-home)::before {
   --shelf-ink: #2a1a0a;
   --shelf-title: 'Lilita One', Impact, 'Arial Black', sans-serif;
   --shelf-gutter: max(48px, calc((100vw - 1280px) / 2 + 48px));
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
   background: #ffc83d;
   color: var(--shelf-ink);
@@ -217,6 +219,7 @@ body:has(.shelf-home)::before {
   line-height: 1.1;
 }
 .shelf-home footer {
+  flex: 1;
   padding: 0 var(--shelf-gutter) max(40px, env(safe-area-inset-bottom));
   background: #fff3d1;
 }
