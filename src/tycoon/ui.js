@@ -163,7 +163,7 @@ export function start(root, opts = {}) {
     }
     if (what === 'nodeal') { settle(); line(a.to === YOU ? 'You turn it down.' : (a.from === YOU ? '' : NAMES[a.from] + ' offers a trade. ') + says(a.to, 'says', 'say') + ' no.', mine(a.from) || mine(a.to)); return 700; }
     if (what === 'talk') { settle(); line(`${says(a, 'talks', 'talk')} up ${DISTRICTS[b].name}.`, mine(a)); sound.play('add'); return 700; }
-    if (what === 'boom') { settle(); showScene('boom', DISTRICTS[a].name + ' booms', 'Prices up by half. Rents double.', L.districtSvg(a)); line(`${DISTRICTS[a].name} booms. Prices are up by half and rents double.`, inDistrict[a].some((i) => next.owner[i] === YOU)); sound.play('cheer'); draw(); return 1500; }
+    if (what === 'boom') { settle(); showScene('boom', 'Boom: ' + DISTRICTS[a].name, 'Prices up by half. Rents double.', L.districtSvg(a)); line(`There’s a boom in ${DISTRICTS[a].name}. Prices are up by half and rents double.`, inDistrict[a].some((i) => next.owner[i] === YOU)); sound.play('cheer'); draw(); return 1500; }
     if (what === 'held' || what === 'pop') {
       dice = { list: [b], seat: null, roll: !calm, note: DISTRICTS[a].name }; drawBoard(); sound.play('roll'); await wait(750); if (id !== run) return 0;
       const mineToo = inDistrict[a].some((i) => next.owner[i] === YOU);
