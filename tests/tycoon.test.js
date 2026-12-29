@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BURGERS, DISTRICTS, inDistrict, LOTS, SIZE, SPACES } from '../src/landswell/board.js';
-import { act, actor, BANK, canBuild, fairDeal, newGame, popSides, priceOf, rentOf, valueOf, ways, worthOf } from '../src/landswell/engine.js';
-import { playOut, think } from '../src/landswell/minds.js';
+import { BURGERS, DISTRICTS, inDistrict, LOTS, SIZE, SPACES } from '../src/tycoon/board.js';
+import { act, actor, BANK, canBuild, CLASSIC, fairDeal, newGame, popSides, priceOf, rentOf, valueOf, ways, worthOf } from '../src/tycoon/engine.js';
+import { playOut, think } from '../src/tycoon/minds.js';
 
 test('the board has forty spaces, 28 of them for sale, in whole districts', () => {
   const count = (k) => SPACES.filter((s) => s.kind === k).length;
@@ -83,3 +83,62 @@ test('better play wins more, and no seat is far ahead', () => {
   assert.ok(wins(['sharp', 'steady', 'steady'], 500)[0] > 0.33);
 });
 void actor; void valueOf;
+// ---------- Classic ----------
+const classic = (seed) => newGame(seed, CLASSIC);
+const mine = (s, d, seat = 0) => { inDistrict[d].forEach((i) => { s.owner[i] = seat; }); return s; };
+const first = (seed, ok) => { for (let g = 0; ; g++) { const s = classic(seed + g); if (ok(s)) return s; } };
+test('Classic starts with cash and no land, and never booms', () => {
+  const s = classic('start');
+  assert.deepEqual(s.cash, [1500, 1500, 1500]); assert.ok(s.owner.every((o) => o === BANK)); assert.equal(ways(s).length, 1);
+  playOut('calm', ['steady', 'steady', 'steady'], CLASSIC, (a, m, b) => assert.ok(b.mood.every((x) => x === 'steady') && b.heat.every((h) => h === 0)));
+});
+test('a Classic match ends only when one side is left', () => {
+  for (let g = 0; g < 80; g++) { const s = playOut('last' + g, ['steady', 'sharp', 'steady'], CLASSIC); assert.ok(s.over); assert.equal(s.out.length, 2); assert.ok(!s.out.includes(s.won)); }
+});
+test('money and land stay sound through whole Classic matches', () => {
+  for (let g = 0; g < 60; g++) playOut('csound' + g, ['steady', 'sharp', 'rookie'], CLASSIC, (a, m, b) => {
+    assert.ok(b.cash.every((c) => Number.isFinite(c) && c >= 0), `cash after ${m}`);
+    LOTS.forEach((i) => {
+      assert.ok(!b.built[i] || (b.owner[i] !== BANK && !b.pawned[i]), 'a building on bank or mortgaged land');
+      assert.ok(!b.pawned[i] || b.owner[i] !== BANK); assert.ok(!b.out.includes(b.owner[i]));
+    });
+    inDistrict.forEach((d) => { const n = d.map((i) => b.built[i]); assert.ok(Math.max(...n) - Math.min(...n) <= 1, 'uneven building'); });
+    assert.ok(b.built.filter((x) => x === 5).length <= CLASSIC.towers);
+    assert.ok(b.built.reduce((n, x) => n + (x < 5 ? x : 0), 0) <= CLASSIC.small + 3);
+  });
+});
+test('doubles roll again, and a third double goes to the traffic jam', () => {
+  let s = first('dbl', (x) => x.dice[0] === x.dice[1] && SPACES[x.dice[0] * 2].kind === 'jam' ), me = s.seat;
+  s = act(act(s, ['go', s.dice[0] + s.dice[1]]), ['end']); assert.equal(s.seat, me); assert.equal(s.phase, 'roll');
+  s = { ...s, doubles: 2, dice: [3, 3] }; s = act(s, ['go', 6]);
+  assert.equal(s.at[me], 10); assert.ok(s.jammed[me]); assert.notEqual(act(s, ['end']).seat, me);
+});
+test('out of the jam by doubles, or by paying on the third try', () => {
+  const s = classic('jam'), me = s.seat; s.at[me] = 10; s.jammed[me] = true;
+  const hit = act({ ...s, dice: [5, 5] }, ['try']); assert.ok(!hit.jammed[me]); assert.equal(hit.at[me], 20); assert.equal(hit.doubles, 0);
+  const miss = act({ ...s, dice: [1, 2] }, ['try']); assert.ok(miss.jammed[me]); assert.equal(miss.phase, 'done');
+  const paid = act({ ...s, tries: [2, 2, 2], dice: [4, 6] }, ['try']); assert.ok(!paid.jammed[me]); assert.equal(paid.cash[me], 1450); assert.equal(paid.at[me], 20);
+  assert.equal(act(s, ['bail']).cash[me], 1450);
+});
+test('a pass opens the bidding to everyone, and the highest bid pays', () => {
+  let s = classic('bid'); const me = s.seat; s.at[me] = 26; s.phase = 'buy'; s = act(s, ['pass']);
+  const a = actor(s); s = act(s, ['bid', 50]); assert.throws(() => act(s, ['bid', 52])); s = act(s, ['bid', 0]);
+  assert.equal(actor(s), me, 'whoever passed may still bid'); s = act(s, ['bid', 60]); assert.equal(actor(s), a); s = act(s, ['bid', 0]);
+  assert.equal(s.owner[26], me); assert.equal(s.cash[me], 1440); assert.equal(s.auction, null);
+});
+test('mortgages pay half, stop the rent, and cost ten percent more to lift', () => {
+  let s = classic('pawn'); const me = s.seat; mine(s, 2, me);
+  s = act(s, ['pawn', 11]); assert.equal(s.cash[me], 1595); assert.equal(rentOf(s, 11), 0); assert.ok(!canBuild(s, 13, me), 'no building beside a mortgage');
+  s = act(s, ['lift', 11]); assert.equal(s.cash[me], 1595 - 105); assert.ok(canBuild(s, 13, me));
+  s = act(s, ['build', 13]); assert.throws(() => act(s, ['pawn', 11]), 'sell buildings first'); const c = s.cash[me];
+  s = act(s, ['raze', 13]); assert.equal(s.cash[me], c + 50); assert.throws(() => act(s, ['sell', 11]));
+});
+test('whoever bankrupts a side gets everything it had', () => {
+  let s = classic('broke'); const me = s.seat, him = (me + 1) % 3; mine(s, 2, him); s.built[11] = s.built[13] = s.built[14] = 5;
+  s.cash[me] = 100; s.owner[26] = me; s.pawned[26] = true; s.at[me] = 4; s.dice = [3, 4]; s = act(s, ['go', 7]);
+  assert.deepEqual(s.out, [me]); assert.equal(s.owner[26], him); assert.ok(s.pawned[26]); assert.equal(s.cash[him], 1600);
+});
+test('equal rivals win Classic about equally often from every seat', () => {
+  const w = [0, 0, 0]; for (let g = 0; g < 900; g++) w[playOut('seat' + g, ['steady', 'steady', 'steady'], CLASSIC).won]++;
+  assert.ok(w.every((x) => x > 240 && x < 360), String(w));
+});

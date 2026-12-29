@@ -14,6 +14,21 @@ export const NEWS = [
   { text: 'Buyers get nervous. Every boom has its bubble checked right now.', check: true },
   { text: 'A heat wave hits. The Bay Area and all of Orange County warm up.', warm: [[4, 1], [5, 1], [6, 1], [7, 1]] },
 ];
+// Classic has no market to move, so its headlines send you places and cost or earn you money.
+export const CLASSIC_NEWS = [
+  { text: 'A film shoot needs extras in Newport Beach. Drive there.', to: 39 },
+  { text: 'Your friend’s band sells out a hall in Berkeley. Drive there.', to: 23 },
+  { text: 'Someone saves you a parking spot in Venice. Drive there before it’s gone.', to: 13 },
+  { text: 'You smell onions. Drive on to the next Quick Cali Burger. If it has an owner, lunch costs double.', near: true },
+  { text: 'Your phone is on the roof of the car, three spaces ago. Go back for it.', back: 3 },
+  { text: 'The map app says it found a faster way. Go straight to the traffic jam.', jam: true },
+  { text: 'All green lights. Drive straight to Payday.', to: 0 },
+  { text: 'You find out where the rest of your street gets paid to park cars, and join in.', cash: 100 },
+  { text: 'Your old concert posters turn out to be worth something.', cash: 150 },
+  { text: 'You drove alone in the carpool lane. The mannequin didn’t count.', cash: -50 },
+  { text: 'You lost the bet about the rain. Lunch for both rivals.', each: -50 },
+  { text: 'Every building needs new paint before the open house.', perBuilding: -25 },
+];
 export const BLOCK = [
   { text: 'Your avocado tree finally has avocados.', cash: 50 },
   { text: 'A movie rents your driveway for the weekend.', cash: 100 },
