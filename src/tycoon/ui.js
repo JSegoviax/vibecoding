@@ -163,7 +163,7 @@ export function start(root, opts = {}) {
     }
     if (what === 'nodeal') { settle(); line(a.to === YOU ? 'You turn it down.' : (a.from === YOU ? '' : NAMES[a.from] + ' offers a trade. ') + says(a.to, 'says', 'say') + ' no.', mine(a.from) || mine(a.to)); return 700; }
     if (what === 'talk') { settle(); line(`${says(a, 'talks', 'talk')} up ${DISTRICTS[b].name}.`, mine(a)); sound.play('add'); return 700; }
-    if (what === 'boom') { settle(); showScene('boom', 'Boom: ' + DISTRICTS[a].name, 'Prices up by half. Rents double.', L.districtSvg(a)); line(`There’s a boom in ${DISTRICTS[a].name}. Prices are up by half and rents double.`, inDistrict[a].some((i) => next.owner[i] === YOU)); sound.play('cheer'); draw(); return 1500; }
+    if (what === 'boom') { settle(); showScene('boom', 'Boom: ' + DISTRICTS[a].name, 'Prices up by half. Rents double.', L.districtSvg(a)); line(`Boom: ${DISTRICTS[a].name}. Prices are up by half and rents double.`, inDistrict[a].some((i) => next.owner[i] === YOU)); sound.play('cheer'); draw(); return 1500; }
     if (what === 'held' || what === 'pop') {
       dice = { list: [b], seat: null, roll: !calm, note: DISTRICTS[a].name }; drawBoard(); sound.play('roll'); await wait(750); if (id !== run) return 0;
       const mineToo = inDistrict[a].some((i) => next.owner[i] === YOU);
@@ -425,7 +425,7 @@ export function start(root, opts = {}) {
     return `<div class="dealt"><section><h3>You get</h3><ul>${side(YOU)}</ul></section><section><h3>${NAMES[who]} gets</h3><ul>${side(who)}</ul></section></div>`;
   }
   const slider = (min, max, v) => `<div class="count"><button data-do="less" aria-label="10 thousand less" ${v <= min ? 'disabled' : ''}>−</button><input id="many" type="range" min="${min}" max="${max}" step="5" value="${v}" aria-label="How much to bid"><button data-do="more" aria-label="10 thousand more" ${v >= max ? 'disabled' : ''}>+</button></div>`;
-  const bidRange = () => { const q = s.auction, max = Math.floor(s.cash[YOU] / 5) * 5; return [q.open ? Math.min(max, q.high + 5) : lowestBid(s, q.lot), max]; };
+  const bidRange = () => { const q = s.auction, max = Math.floor(s.cash[YOU] / 5) * 5; return [q.open ? q.high + 5 : lowestBid(s, q.lot), max]; };
   function panel() {
     const say = busy ? news.slice(-2).map((x) => x.t).join(' ') : gist(), btn = (d, t, more = '') => `<button class="btn ${more}" data-do="${d}">${t}</button>`, more = `<button class="btn" data-do="places">${LOTS_READY() ? 'Build' : 'Places'}</button>`;
     if (s.over) return { say: headline() + '.', acts: btn('result', 'See the result', 'go') + btn('choose', 'Another match') };

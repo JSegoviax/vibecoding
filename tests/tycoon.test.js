@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { BURGERS, DISTRICTS, inDistrict, LOTS, SIZE, SPACES } from '../src/tycoon/board.js';
 import { act, actor, BANK, canBuild, CLASSIC, fairDeal, newGame, popSides, priceOf, rentOf, valueOf, ways, worthOf } from '../src/tycoon/engine.js';
 import { playOut, think } from '../src/tycoon/minds.js';
+import { begin, dailySetup, freeSetup, referee, replay, score, theirs, versionOf } from '../src/tycoon/game.js';
 
 test('the board has forty spaces, 28 of them for sale, in whole districts', () => {
   const count = (k) => SPACES.filter((s) => s.kind === k).length;
@@ -141,4 +142,42 @@ test('whoever bankrupts a side gets everything it had', () => {
 test('equal rivals win Classic about equally often from every seat', () => {
   const w = [0, 0, 0]; for (let g = 0; g < 900; g++) w[playOut('seat' + g, ['steady', 'steady', 'steady'], CLASSIC).won]++;
   assert.ok(w.every((x) => x > 240 && x < 360), String(w));
+});
+
+// Your seat, played by the computer, with only your own moves written down.
+const played = (setup) => {
+  const moves = []; let s = begin(setup);
+  for (let i = 0; i < 20000 && !s.over; i++) { const m = think(s); if (!theirs(s)) moves.push(m); s = act(s, m); }
+  return { moves, end: s };
+};
+test('your moves alone replay a whole match, in both modes', () => {
+  for (const setup of [dailySetup('2027-01-04'), freeSetup(3, 'boom', 3), freeSetup(1, 'classic', 2)]) {
+    const { moves, end } = played(setup), again = replay(setup, moves);
+    assert.ok(end.over); assert.deepEqual(again.cash, end.cash); assert.deepEqual(again.owner, end.owner); assert.equal(again.won, end.won);
+  }
+});
+test('the referee scores a finished daily match and nothing else', () => {
+  const day = '2027-01-05', { moves, end } = played(dailySetup(day)), v = versionOf('boom');
+  assert.equal(referee(day, moves, v, 'boom').score, score(end));
+  assert.throws(() => referee(day, moves.slice(0, -3), v, 'boom'));
+  assert.throws(() => referee(day, moves, v, 'classic'));
+  assert.throws(() => referee(day, moves, v + 1, 'boom'));
+});
+test('an offer can be answered with one of your own, once', () => {
+  let s = null;
+  for (let n = 0; n < 40 && !(s && s.deal && s.deal.to === 0); n++) {
+    s = begin(freeSetup(n, 'boom', 2));
+    for (let i = 0; i < 900 && !s.over && !(s.deal && s.deal.to === 0); i++) s = act(s, think(s));
+  }
+  const d = s.deal, next = act(s, ['counter', d.get, d.give, -d.cash]);
+  assert.equal(next.deal.from, 0); assert.equal(next.deal.to, d.from);
+  assert.throws(() => act(next, ['counter', d.give, d.get, d.cash]), 'only one counter');
+  const answer = act(next, think(next));
+  assert.ok(!answer.deal, 'the other side says yes or no');
+});
+test('when cash changes hands, nobody pays more than twice the listed price of what they get', () => {
+  const listed = (l) => l.reduce((sum, i) => sum + SPACES[i].price, 0);
+  for (let g = 0; g < 120; g++) playOut('cap' + g, ['steady', 'sharp', 'steady'], g % 2 ? CLASSIC : {}, (a, m, b) => {
+    for (const l of b.log) if (l[0] === 'deal' && l[1].cash) { const d = l[1], pays = d.cash > 0 ? listed(d.give) + d.cash : listed(d.get) - d.cash; assert.ok(pays <= 2 * listed(d.cash > 0 ? d.get : d.give) + 5, JSON.stringify(d)); }
+  });
 });
