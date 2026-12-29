@@ -26,6 +26,8 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
       'New game: California Tycoon, a property trading game around California against two computer rivals. There is a new Boomtown match every day, the same one for everyone, plus Classic, where the last one standing wins.',
       'Omenstead trades: You can now give and ask for several cards in one trade, in any mix. Computer players weigh the whole trade before they answer.',
       'Omenstead online: You can now trade with the other players. Make an offer on your turn, everyone says yes or no, and you pick who to trade with.',
+      'Omenstead map: Zooming in no longer stretches the page. You can now drag the zoomed map in every direction, also from the middle of the board, and the zoom buttons stay in place.',
+      'Omenstead turn order: Fixed a bug where a player could be left out of the game after a repeated tie. Everyone who ties now rolls again until each place is settled.',
       'Omenstead harbors: Fixed a bug where a 2:1 harbor could show 3:1 because you also had a 3:1 harbor. You now always get your best rate, and the computer players use their harbors too. If an Omen card has changed your rate, the trade box says which one.',
       'Omenstead solo: Fixed a bug where the game could stop for good on the turn of a computer player with a harbor.',
       'Dicemarch: Your border now stands out when you place or move troops. Bright edges show which of your lands touch someone else’s, arrows show where a rival can attack, and lands nobody can reach are darker.',

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react'
+import { useState, useRef, type ReactNode } from 'react'
 
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 2
@@ -10,89 +10,86 @@ interface ZoomableBoardProps {
   style?: React.CSSProperties
 }
 
+/** How far a press must travel before it counts as a drag and not a tap */
+const DRAG_START_PX = 6
+
+/** Where the map sits, as a share of the board's own width and height. 0 is centered. */
+interface Pan {
+  x: number
+  y: number
+}
+
+const CENTERED: Pan = { x: 0, y: 0 }
+
+/** Keep the map's edges from being dragged past the edges of the board */
+function clampPan(pan: Pan, zoom: number): Pan {
+  const limit = Math.max(0, (zoom - 1) / 2)
+  const clamp = (v: number) => Math.min(limit, Math.max(-limit, v))
+  return { x: clamp(pan.x), y: clamp(pan.y) }
+}
+
+/**
+ * The map is only ever moved and scaled with a transform, which takes no part in layout. So zooming
+ * can't change the size of the board or the page around it.
+ */
 export function ZoomableBoard({ children, className, style }: ZoomableBoardProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const [boardSize, setBoardSize] = useState<{ width: number; height: number } | null>(null)
-  const [zoom, setZoom] = useState(1)
+  const [{ zoom, pan }, setView] = useState({ zoom: 1, pan: CENTERED })
   const [isPanning, setIsPanning] = useState(false)
-  const panStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(null)
+  const pressRef = useRef<{ pointerId: number; x: number; y: number; pan: Pan; dragging: boolean } | null>(null)
+  /** The last press was a drag, so the click that follows it must not place anything */
+  const wasDragRef = useRef(false)
 
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el) return
-    const ro = new ResizeObserver(() => {
-      const { clientWidth, clientHeight } = el
-      if (clientWidth > 0 && clientHeight > 0) {
-        setBoardSize({ width: clientWidth, height: clientHeight })
-      }
+  const zoomTo = (next: (zoom: number) => number) =>
+    setView((v) => {
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next(v.zoom)))
+      const grow = zoom / v.zoom
+      // Whatever is in the middle of the board stays in the middle
+      return { zoom, pan: clampPan({ x: v.pan.x * grow, y: v.pan.y * grow }, zoom) }
     })
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
+  const zoomIn = () => zoomTo((z) => z + ZOOM_STEP)
+  const zoomOut = () => zoomTo((z) => z - ZOOM_STEP)
+  const zoomReset = () => zoomTo(() => 1)
 
-  // When zoom changes and content is larger than viewport, center the map so it's not off-center
-  useEffect(() => {
-    if (zoom <= 1 || !boardSize) return
-    const el = containerRef.current
-    if (!el) return
-    const run = () => {
-      const { scrollWidth, scrollHeight, clientWidth, clientHeight } = el
-      const scrollLeft = Math.max(0, (scrollWidth - clientWidth) / 2)
-      const scrollTop = Math.max(0, (scrollHeight - clientHeight) / 2)
-      el.scrollTo({ left: scrollLeft, top: scrollTop, behavior: 'smooth' })
-    }
-    // Run after layout so scrollWidth/Height are updated
-    const id = requestAnimationFrame(() => requestAnimationFrame(run))
-    return () => cancelAnimationFrame(id)
-  }, [zoom, boardSize])
-
-  const zoomIn = () => setZoom((z) => Math.min(MAX_ZOOM, z + ZOOM_STEP))
-  const zoomOut = () => setZoom((z) => Math.max(MIN_ZOOM, z - ZOOM_STEP))
-  const zoomReset = () => setZoom(1)
-
-  const handlePointerDown = useCallback((e: React.PointerEvent) => {
-    if (e.button !== 0) return
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 || !e.isPrimary) return
+    wasDragRef.current = false
+    if (zoom <= 1) return
     if ((e.target as HTMLElement).closest?.('[data-zoom-controls]')) return
-    // Don't capture when clicking interactive board elements (vertices, edges, hexes) so their onClick fires
-    if ((e.target as HTMLElement).closest?.('[data-board-interactive]')) return
+    pressRef.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, pan, dragging: false }
+  }
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    const press = pressRef.current
     const el = containerRef.current
-    if (!el) return
-    el.setPointerCapture(e.pointerId)
-    setIsPanning(true)
-    panStartRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      scrollLeft: el.scrollLeft,
-      scrollTop: el.scrollTop,
+    if (!press || !el || press.pointerId !== e.pointerId) return
+    const dx = e.clientX - press.x
+    const dy = e.clientY - press.y
+    if (!press.dragging) {
+      if (Math.hypot(dx, dy) < DRAG_START_PX) return
+      // Take over the pointer only now, so a plain tap still reaches the spot under it
+      press.dragging = true
+      wasDragRef.current = true
+      setIsPanning(true)
+      try { el.setPointerCapture(e.pointerId) } catch { /* ignore */ }
     }
-  }, [])
+    setView((v) => ({
+      ...v,
+      pan: clampPan({ x: press.pan.x + dx / el.clientWidth, y: press.pan.y + dy / el.clientHeight }, v.zoom),
+    }))
+  }
 
-  const handlePointerMove = useCallback((e: React.PointerEvent) => {
-    const start = panStartRef.current
-    if (!start) return
-    e.preventDefault()
-    const el = containerRef.current
-    if (!el) return
-    const dx = e.clientX - start.x
-    const dy = e.clientY - start.y
-    el.scrollLeft = start.scrollLeft - dx
-    el.scrollTop = start.scrollTop - dy
-  }, [])
-
-  const handlePointerUp = useCallback((e: React.PointerEvent) => {
-    if (e.button !== 0) return
-    const el = containerRef.current
-    if (el) try { el.releasePointerCapture(e.pointerId) } catch { /* ignore */ }
-    panStartRef.current = null
+  const endPress = (e: React.PointerEvent) => {
+    if (pressRef.current?.pointerId !== e.pointerId) return
+    pressRef.current = null
     setIsPanning(false)
-  }, [])
+  }
 
-  const handlePointerCancel = useCallback((e: React.PointerEvent) => {
-    const el = containerRef.current
-    if (el) try { el.releasePointerCapture(e.pointerId) } catch { /* ignore */ }
-    panStartRef.current = null
-    setIsPanning(false)
-  }, [])
+  const handleClickCapture = (e: React.MouseEvent) => {
+    if (!wasDragRef.current) return
+    wasDragRef.current = false
+    e.stopPropagation()
+  }
 
   return (
     <div
@@ -100,45 +97,30 @@ export function ZoomableBoard({ children, className, style }: ZoomableBoardProps
       className={`zoomable-board ${className ?? ''}`.trim()}
       style={{
         ...style,
-        overflowX: 'auto',
-        overflowY: 'auto',
-        overflow: 'auto',
         position: 'relative',
-        scrollBehavior: 'smooth',
-        WebkitOverflowScrolling: 'touch',
         cursor: zoom > 1 ? (isPanning ? 'grabbing' : 'grab') : undefined,
       }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerCancel}
-      onPointerCancel={handlePointerCancel}
+      onPointerUp={endPress}
+      onPointerLeave={endPress}
+      onPointerCancel={endPress}
+      onClickCapture={handleClickCapture}
     >
-      {!boardSize ? (
-        <div style={{ touchAction: 'none' }}>{children}</div>
-      ) : (
-        <div
-          style={{
-            width: boardSize.width * zoom,
-            height: boardSize.height * zoom,
-            minWidth: boardSize.width * zoom,
-            minHeight: boardSize.height * zoom,
-            flexShrink: 0,
-            touchAction: 'none',
-          }}
-        >
-          <div
-            style={{
-              width: boardSize.width,
-              height: boardSize.height,
-              transform: `scale(${zoom})`,
-              transformOrigin: '0 0',
-            }}
-          >
-            {children}
-          </div>
-        </div>
-      )}
+      <div
+        style={{
+          position: 'relative',
+          flex: '1 1 0',
+          minWidth: 0,
+          alignSelf: 'stretch',
+          display: 'flex',
+          alignItems: 'center',
+          touchAction: 'none',
+          transform: `translate(${pan.x * 100}%, ${pan.y * 100}%) scale(${zoom})`,
+        }}
+      >
+        {children}
+      </div>
       <div
         style={{
           position: 'absolute',

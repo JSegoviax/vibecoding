@@ -190,6 +190,11 @@ body:not(.no-grain-overlay)::before {
 .game-page.parchment-page .game-board {
   background: var(--parchment-section, #EEE7D7);
 }
+/* The map moves inside the board by dragging, so the board itself never scrolls */
+.zoomable-board.game-board {
+  overflow: hidden;
+  overflow: clip;
+}
 .game-page.parchment-page .game-title,
 .game-page.parchment-page h1 {
   color: var(--ink);
@@ -263,12 +268,6 @@ body:not(.no-grain-overlay)::before {
     display: flex !important;
     align-items: center;
     justify-content: center;
-  }
-
-  /* Zoomable board: allow horizontal and vertical scroll for pan when zoomed */
-  .zoomable-board.game-board {
-    overflow-x: auto !important;
-    overflow-y: auto !important;
   }
 
   .game-board svg {

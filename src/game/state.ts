@@ -5,6 +5,7 @@ import { createOmensDeck } from './omens'
 import { randomPersona } from './tradeLogFlavor'
 import type { GameState, Player, Vertex, Edge, PlayerId } from './types'
 export { appendGameLog } from './gameLog'
+export { applyRollOrderRoll } from './turnOrder'
 
 /** Sequence of player indices for setup placements (first round forward, second round reverse). Uses setupOrder when set. */
 export function getSetupOrderSequence(state: GameState): number[] {
@@ -26,106 +27,6 @@ export function getFirstPlayerIndex(state: GameState): number {
   const n = state.players.length
   const order = state.setupOrder ?? Array.from({ length: n }, (_, i) => i)
   return order[0]
-}
-
-/** Apply a roll in roll_order phase; returns next state (may transition to setup or another tiebreak). */
-export function applyRollOrderRoll(state: GameState, playerIndex: number, diceSum: number): GameState {
-  const n = state.players.length
-  const next = { ...state, lastDice: null }
-  if (state.orderTiebreak != null) {
-    const tie = state.orderTiebreak
-    const rolls = (state.orderTiebreakRolls ?? []).slice()
-    const rollIndex = tie.indexOf(playerIndex)
-    if (rollIndex < 0) return state
-    rolls[rollIndex] = diceSum
-    const nextTiebreakRollIndex = (state.orderTiebreakRollIndex ?? 0) + 1
-    if (nextTiebreakRollIndex < tie.length) {
-      return { ...next, orderTiebreakRolls: rolls, orderTiebreakRollIndex: nextTiebreakRollIndex }
-    }
-    const withRolls = tie.map((pi, i) => ({ pi, roll: rolls[i] ?? -1 }))
-    const sorted = withRolls.slice().sort((a, b) => b.roll - a.roll)
-    // Everyone who rolled the same as the highest roll is still tied
-    const highestRoll = sorted[0]?.roll ?? -1
-    const stillTied = sorted.filter(x => x.roll === highestRoll).map(x => x.pi)
-    const groups = (state.orderMainGroups ?? []).slice()
-    const groupIdx = state.orderTiebreakGroupIndex ?? 0
-    if (stillTied.length > 1) {
-      return {
-        ...next,
-        orderTiebreak: stillTied,
-        orderTiebreakRolls: stillTied.map(() => -1),
-        orderTiebreakRollIndex: 0,
-      } as GameState
-    }
-    const resolvedOrder = sorted.map(x => x.pi)
-    groups[groupIdx] = resolvedOrder
-    // Only look for another unresolved tie in later groups; the group we just resolved still has length > 1
-    const nextGroupWithTie = groups.findIndex((g, idx) => idx > groupIdx && g.length > 1)
-    if (nextGroupWithTie >= 0) {
-      return {
-        ...next,
-        orderMainGroups: groups,
-        orderTiebreak: groups[nextGroupWithTie],
-        orderTiebreakRolls: groups[nextGroupWithTie].map(() => -1),
-        orderTiebreakRollIndex: 0,
-        orderTiebreakGroupIndex: nextGroupWithTie,
-      }
-    }
-    const setupOrder = groups.flat()
-    return {
-      ...next,
-      phase: 'setup',
-      setupOrder,
-      orderMainGroups: undefined,
-      orderTiebreak: null,
-      orderTiebreakRolls: [],
-      orderTiebreakRollIndex: 0,
-      orderTiebreakGroupIndex: undefined,
-      currentPlayerIndex: setupOrder[0],
-    }
-  }
-  const rolls = (state.orderRolls ?? Array(n).fill(-1)).slice()
-  rolls[playerIndex] = diceSum
-  const nextRollIndex = (state.orderRollIndex ?? 0) + 1
-  if (nextRollIndex < n) {
-    return { ...next, orderRolls: rolls, orderRollIndex: nextRollIndex }
-  }
-  const withRolls = rolls.map((roll, i) => ({ i, roll }))
-  const sorted = withRolls.slice().sort((a, b) => b.roll - a.roll)
-  const groups: number[][] = []
-  let i = 0
-  while (i < sorted.length) {
-    const group = [sorted[i].i]
-    while (i + 1 < sorted.length && sorted[i + 1].roll === sorted[i].roll) {
-      i++
-      group.push(sorted[i].i)
-    }
-    groups.push(group)
-    i++
-  }
-  const firstTie = groups.findIndex(g => g.length > 1)
-  if (firstTie < 0) {
-    const setupOrder = groups.flat()
-    return {
-      ...next,
-      phase: 'setup',
-      setupOrder,
-      orderRolls: undefined,
-      orderRollIndex: undefined,
-      orderMainGroups: undefined,
-      currentPlayerIndex: setupOrder[0],
-    }
-  }
-  return {
-    ...next,
-    orderRolls: rolls,
-    orderRollIndex: nextRollIndex,
-    orderMainGroups: groups,
-    orderTiebreak: groups[firstTie],
-    orderTiebreakRolls: groups[firstTie].map(() => -1),
-    orderTiebreakRollIndex: 0,
-    orderTiebreakGroupIndex: firstTie,
-  }
 }
 
 import { AVAILABLE_COLORS } from '../components/ColorSelection'
