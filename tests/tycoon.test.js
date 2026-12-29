@@ -175,9 +175,9 @@ test('an offer can be answered with one of your own, once', () => {
   const answer = act(next, think(next));
   assert.ok(!answer.deal, 'the other side says yes or no');
 });
-test('when cash changes hands, nobody pays more than twice the listed price of what they get', () => {
-  const listed = (l) => l.reduce((sum, i) => sum + SPACES[i].price, 0);
+test('when cash changes hands, nobody pays more than twice today’s price of what they get', () => {
+  const listed = (s, l) => l.reduce((sum, i) => sum + priceOf(s, i), 0);
   for (let g = 0; g < 120; g++) playOut('cap' + g, ['steady', 'sharp', 'steady'], g % 2 ? CLASSIC : {}, (a, m, b) => {
-    for (const l of b.log) if (l[0] === 'deal' && l[1].cash) { const d = l[1], pays = d.cash > 0 ? listed(d.give) + d.cash : listed(d.get) - d.cash; assert.ok(pays <= 2 * listed(d.cash > 0 ? d.get : d.give) + 5, JSON.stringify(d)); }
+    for (const l of b.log) if (l[0] === 'deal' && l[1].cash) { const d = l[1], pays = d.cash > 0 ? listed(a, d.give) + d.cash : listed(a, d.get) - d.cash; assert.ok(pays <= 2 * listed(a, d.cash > 0 ? d.get : d.give) + 5, JSON.stringify(d)); }
   });
 });
