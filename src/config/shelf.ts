@@ -60,6 +60,16 @@ const BOXES: Record<string, ShelfBox> = {
     rules: '/games/dicemarch/how-to-play',
     pitch: 'a daily Risk-style battle',
   },
+  'california-tycoon': {
+    plate: '#1F7A55',
+    alt: 'The California Tycoon board at night: North OC towers over the coast in a boom while the Bay Area has crashed',
+    line: 'Buy, build and trade your way around California. A new match every day. For 1 player.',
+    actions: [{ label: 'Play today’s match', to: '' }],
+    about:
+      'A property trading game around forty California spaces, against two computer rivals. In Boomtown, districts boom and crash and the richest after 24 rounds wins. In Classic, the last one standing wins.',
+    rules: '/games/california-tycoon/how-to-play',
+    pitch: 'a property trading game around California',
+  },
 }
 
 const PLAIN_PLATES = ['#6B3FA0', '#1F7A55', '#9A3B6B']

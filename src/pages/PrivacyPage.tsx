@@ -18,11 +18,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Contact() {
-  if (!PRIVACY_CONTACT) return <mark>[the contact address goes here]</mark>
-  return <a href={`mailto:${PRIVACY_CONTACT}`} style={link}>{PRIVACY_CONTACT}</a>
-}
-
 /** Every line here describes something the site really does. When that changes, change this page too. */
 export function PrivacyPage() {
   const { answer } = useCookieChoice()
@@ -160,7 +155,8 @@ export function PrivacyPage() {
 
         <Section title="Contact">
           <p style={text}>
-            {SITE_NAME} is an independent site for free board games. Write to <Contact /> about anything on this page.
+            {SITE_NAME} is an independent site for free board games. Write to{' '}
+            <a href={`mailto:${PRIVACY_CONTACT}`} style={link}>{PRIVACY_CONTACT}</a> about anything on this page.
           </p>
         </Section>
       </main>

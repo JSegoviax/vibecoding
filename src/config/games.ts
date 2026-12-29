@@ -27,6 +27,13 @@ export const GAMES = [
     name: 'Dicemarch',
     description: 'A Risk-style battle for an island, with a new one every day. Play solo against two computer rivals or online with friends.',
     path: '/games/dicemarch',
+    isNew: false,
+  },
+  {
+    slug: 'california-tycoon',
+    name: 'California Tycoon',
+    description: 'A property trading game around California, with a new match every day. Buy, build and trade against two computer rivals.',
+    path: '/games/california-tycoon',
     isNew: true,
   },
 ] as const
@@ -41,6 +48,9 @@ export const DICEMARCH_PATH = '/games/dicemarch'
 
 /** Where friends set up a match, and the start of every match's own address */
 export const DICEMARCH_MATCH_PATH = `${DICEMARCH_PATH}/match`
+
+/** Base path for California Tycoon, the property trading game */
+export const TYCOON_PATH = '/games/california-tycoon'
 
 /** Where the game lived before the rename. Old links and shared room links must keep working. */
 export const FORMER_GAME_PATH = '/games/settlers-of-oregon'

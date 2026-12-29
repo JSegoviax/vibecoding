@@ -6,7 +6,7 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { CookieChoice } from './components/CookieChoice'
 import { RouteHead } from './components/RouteHead'
 import { SiteFooter } from './components/SiteFooter'
-import { DICEMARCH_MATCH_PATH, DICEMARCH_PATH, FORMER_GAME_PATH, OMENSTEAD_PATH } from './config/games'
+import { DICEMARCH_MATCH_PATH, DICEMARCH_PATH, FORMER_GAME_PATH, OMENSTEAD_PATH, TYCOON_PATH } from './config/games'
 
 const SettlersGamePage = lazy(() =>
   import('./pages/SettlersGamePage').then((m) => ({ default: m.SettlersGamePage }))
@@ -22,6 +22,12 @@ const DicemarchMatchPage = lazy(() =>
 )
 const DicemarchHowToPlayPage = lazy(() =>
   import('./pages/DicemarchHowToPlayPage').then((m) => ({ default: m.DicemarchHowToPlayPage }))
+)
+const TycoonPage = lazy(() =>
+  import('./pages/TycoonPage').then((m) => ({ default: m.TycoonPage }))
+)
+const TycoonHowToPlayPage = lazy(() =>
+  import('./pages/TycoonHowToPlayPage').then((m) => ({ default: m.TycoonHowToPlayPage }))
 )
 const OregonCapitalistPage = __UNLISTED_GAMES__
   ? lazy(() =>
@@ -86,7 +92,7 @@ function BodyClassEffect() {
   useEffect(() => {
     const isUnlistedGame = __UNLISTED_GAMES__ && pathname.startsWith('/games/oregon-capitalist')
     const isGamePage =
-      isUnlistedGame || pathname.startsWith(OMENSTEAD_PATH) || pathname.startsWith(DICEMARCH_PATH)
+      isUnlistedGame || [OMENSTEAD_PATH, DICEMARCH_PATH, TYCOON_PATH].some((path) => pathname.startsWith(path))
     document.body.classList.toggle('no-grain-overlay', isGamePage)
     return () => {
       document.body.classList.remove('no-grain-overlay')
@@ -151,6 +157,22 @@ export function AppRoutes() {
           element={
             <Suspense fallback={fallback}>
               <DicemarchHowToPlayPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path={TYCOON_PATH}
+          element={
+            <Suspense fallback={fallback}>
+              <TycoonPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path={`${TYCOON_PATH}/how-to-play`}
+          element={
+            <Suspense fallback={fallback}>
+              <TycoonHowToPlayPage />
             </Suspense>
           }
         />
