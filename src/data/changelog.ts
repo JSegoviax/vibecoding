@@ -23,6 +23,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     date: '2026-12-29',
     dateLabel: 'Dec 29, 2026',
     items: [
+      'New game: California Tycoon, a property trading game around California against two computer rivals. There is a new Boomtown match every day, the same one for everyone, plus Classic, where the last one standing wins.',
       'Omenstead trades: You can now give and ask for several cards in one trade, in any mix. Computer players weigh the whole trade before they answer.',
       'Omenstead online: You can now trade with the other players. Make an offer on your turn, everyone says yes or no, and you pick who to trade with.',
       'Omenstead harbors: Fixed a bug where a 2:1 harbor could show 3:1 because you also had a 3:1 harbor. You now always get your best rate, and the computer players use their harbors too. If an Omen card has changed your rate, the trade box says which one.',

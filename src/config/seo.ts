@@ -8,7 +8,7 @@
  */
 import { getShelf, homeDescription } from './shelf'
 import { LATEST_CHANGELOG_DATE } from '../data/changelog'
-import { DICEMARCH_MATCH_PATH, DICEMARCH_PATH, FORMER_GAME_NAME, FORMER_SITE_NAME, OMENSTEAD_PATH, SITE_NAME } from './games'
+import { DICEMARCH_MATCH_PATH, DICEMARCH_PATH, FORMER_GAME_NAME, FORMER_SITE_NAME, OMENSTEAD_PATH, SITE_NAME, TYCOON_PATH } from './games'
 
 export const SITE_URL = 'https://boredknightly.com'
 
@@ -47,6 +47,14 @@ const DICEMARCH_DESCRIPTION =
 const DICEMARCH_IMAGE = {
   url: `${SITE_URL}/dicemarch-share.png`,
   alt: 'Dicemarch: blue, red and gold armies on a glowing island at night, with three dice rolled against two',
+}
+
+const TYCOON_DESCRIPTION =
+  'A free property trading game around California. Buy, build and trade against two computer rivals, with a new match every day. No ads, no sign-up.'
+
+const TYCOON_IMAGE = {
+  url: `${SITE_URL}/california-tycoon-share.png`,
+  alt: 'California Tycoon: a square board at night around glowing districts, with North OC in a boom and the Bay Area in a crash',
 }
 
 export const PAGES: PageSeo[] = [
@@ -146,6 +154,42 @@ export const PAGES: PageSeo[] = [
     lastmod: '2026-12-29',
     image: DICEMARCH_IMAGE,
     source: 'src/pages/DicemarchHowToPlayPage.tsx',
+  },
+  {
+    path: TYCOON_PATH,
+    title: 'California Tycoon: Free Property Trading Game',
+    description: TYCOON_DESCRIPTION,
+    lastmod: '2026-12-29',
+    image: TYCOON_IMAGE,
+    source: 'src/pages/TycoonPage.tsx',
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': ['VideoGame', 'WebApplication'],
+        name: 'California Tycoon',
+        url: `${SITE_URL}${TYCOON_PATH}`,
+        image: TYCOON_IMAGE.url,
+        description: TYCOON_DESCRIPTION,
+        genre: ['Strategy', 'Board game', 'Economic simulation'],
+        gamePlatform: 'Web browser',
+        applicationCategory: 'GameApplication',
+        operatingSystem: 'Any',
+        browserRequirements: 'Requires JavaScript',
+        playMode: ['SinglePlayer'],
+        numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 1 },
+        isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      },
+    ],
+  },
+  {
+    path: `${TYCOON_PATH}/how-to-play`,
+    title: 'How to Play California Tycoon: Boomtown and Classic',
+    description:
+      'The rules of California Tycoon: buying, rent, bids, trades, building, booms and crashes, and how to win in Boomtown and in Classic.',
+    lastmod: '2026-12-29',
+    image: TYCOON_IMAGE,
+    source: 'src/pages/TycoonHowToPlayPage.tsx',
   },
   {
     path: '/how-to-play',
