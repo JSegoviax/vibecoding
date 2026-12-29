@@ -23,6 +23,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     date: '2026-12-29',
     dateLabel: 'Dec 29, 2026',
     items: [
+      'Privacy: There is now a page that says what the site collects and who can see it. Google Analytics stays off unless you say yes, and you can change your answer at the bottom of any page.',
       'Omenstead trades: You can now give and ask for several cards in one trade, in any mix. Computer players weigh the whole trade before they answer.',
       'Omenstead online: You can now trade with the other players. Make an offer on your turn, everyone says yes or no, and you pick who to trade with.',
       'Omenstead map: Zooming in no longer stretches the page. You can now drag the zoomed map in every direction, also from the middle of the board, and the zoom buttons stay in place.',

@@ -229,7 +229,8 @@ body:has(.shelf-home)::before {
   column-gap: 22px;
 }
 .shelf-about a,
-.shelf-home footer a {
+.shelf-home footer a,
+.shelf-home footer button {
   display: inline-block;
   padding: 10px 0;
   color: #8a3318;

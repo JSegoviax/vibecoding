@@ -1,0 +1,93 @@
+/* The cookie question, and the small links under every page that lead back to it */
+.cookie-choice {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 1500;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 32px;
+  padding: 14px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border-top: 4px solid #2a1a0a;
+  background: #fff3d1;
+  color: #2a1a0a;
+  font: 400 15px/1.45 system-ui, -apple-system, sans-serif;
+}
+.cookie-choice > div:first-child {
+  flex: 0 1 560px;
+}
+.cookie-choice h2 {
+  margin: 0;
+  font: 700 17px/1.3 system-ui, -apple-system, sans-serif;
+}
+.cookie-choice p {
+  margin: 2px 0 0;
+}
+.cookie-choice a {
+  color: #8a3318;
+  font-weight: 600;
+}
+.cookie-choice .cookie-choice-now {
+  font-weight: 600;
+}
+.cookie-choice-buttons {
+  display: flex;
+  gap: 10px;
+}
+.cookie-choice-buttons button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 2px solid #2a1a0a;
+  border-radius: 10px;
+  background: #fff;
+  color: #2a1a0a;
+  font: 700 15px/1.2 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+.cookie-choice-buttons button:hover {
+  background: #ffdd85;
+}
+.cookie-choice :focus-visible {
+  outline: 3px solid #1d66c7;
+  outline-offset: 2px;
+}
+.cookie-choice:focus {
+  outline: none;
+}
+@media (max-width: 480px) {
+  .cookie-choice-buttons {
+    width: 100%;
+  }
+  .cookie-choice-buttons button {
+    flex: 1;
+    padding: 8px;
+  }
+}
+
+.cookie-choice-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 22px;
+  padding: 6px 16px max(10px, env(safe-area-inset-bottom));
+  font-size: 14px;
+}
+.site-footer a,
+.site-footer button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+}
