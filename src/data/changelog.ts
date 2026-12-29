@@ -20,8 +20,8 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
-    date: '2026-12-28',
-    dateLabel: 'Dec 28, 2026',
+    date: '2026-12-29',
+    dateLabel: 'Dec 29, 2026',
     items: [
       'Dicemarch: Your border now stands out when you place or move troops. Bright edges show which of your lands touch someone else’s, arrows show where a rival can attack, and lands nobody can reach are darker.',
     ],
