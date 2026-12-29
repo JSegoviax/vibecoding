@@ -12,17 +12,17 @@ export const HUE = ['#7fd6cb', '#dcb48c', '#f3a5c4', '#93d69d', '#bcaaf5', '#f5b
 const f1 = (n) => (+n).toFixed(1);
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 export const S = 1000, C = 132, T = (S - 2 * C) / 9;
-// Eleven spaces a side. Payday is bottom right and play goes up, so Orange County ends along the bottom.
+// Eleven spaces a side. Payday is bottom right and play runs clockwise, so it leaves along the bottom.
 export function placeOf(i) {
   const e = S - C;
   if (i === 0) return [e, e, C, C];
-  if (i < 10) return [e, e - i * T, C, T];
-  if (i === 10) return [e, 0, C, C];
-  if (i < 20) return [e - (i - 10) * T, 0, T, C];
+  if (i < 10) return [e - i * T, e, T, C];
+  if (i === 10) return [0, e, C, C];
+  if (i < 20) return [0, e - (i - 10) * T, C, T];
   if (i === 20) return [0, 0, C, C];
-  if (i < 30) return [0, C + (i - 21) * T, C, T];
-  if (i === 30) return [0, e, C, C];
-  return [C + (i - 31) * T, e, T, C];
+  if (i < 30) return [C + (i - 21) * T, 0, T, C];
+  if (i === 30) return [e, 0, C, C];
+  return [e, C + (i - 31) * T, C, T];
 }
 const mix = (a, b, t) => '#' + [1, 3, 5].map((k) => Math.round(parseInt(a.slice(k, k + 2), 16) * t + parseInt(b.slice(k, k + 2), 16) * (1 - t)).toString(16).padStart(2, '0')).join('');
 
@@ -99,7 +99,7 @@ function tower(x, y, k, o, lit, seed) {
 }
 const HOMES = { 1: [[0, 10, 1.1]], 2: [[-17, 6, 0.95], [16, 9, 1.05]], 3: [[0, -3, 0.85], [-20, 7, 0.9], [18, 11, 0.95]], 4: [[0, -7, 0.8], [-24, 4, 0.8], [24, 4, 0.8], [0, 16, 0.85]] };
 export const CELL = (S - 2 * C) / 3;
-const RING = [[2, 2], [2, 1], [2, 0], [1, 0], [0, 0], [0, 1], [0, 2], [1, 2]];
+const RING = [[2, 2], [1, 2], [0, 2], [0, 1], [0, 0], [1, 0], [2, 0], [2, 1]];
 export const centerOf = (d) => [C + (RING[d][0] + 0.5) * CELL, C + (RING[d][1] + 0.5) * CELL];
 export function districtArt(s, d, { label = true, x = centerOf(d)[0], y = centerOf(d)[1] } = {}) {
   const mood = s.mood[d], wall = WALL[mood], lit = mood === 'boom' ? 2 : mood === 'slump' ? 0 : 1, lots = inDistrict[d], n = lots.length, base = y + 50;
@@ -153,7 +153,7 @@ export function tileArt(s, i, { mark = '' } = {}) {
     if (b) o += levels(cx, y + h - 10, b, s.R.top, own, false);
   } else {
     o += `<g class="small">${own >= 0 ? icon(x + 34, cy, 38) + chip(x + w - 43, cy, 25, own, pawned) : icon(cx, cy, 50)}</g>`;
-    o += `<g class="wide">${icon(x + 21, y + h - 22, 27)}${words.map((t, k) => text(x + 12, y + 22 + k * 17, t, 15.4, ink, 'nm l')).join('')}${own >= 0 ? chip(x + w - 24, y + h - 22, 16, own, pawned) : sp.price ? text(x + w - 10, y + h - 14, '$' + sp.price + 'K', 14.5, '#b6c3d9', 'nm r') : ''}</g>`;
+    o += `<g class="wide">${icon(x + 21, y + h - 22, 27)}${words.map((t, k) => text(x + 12, y + 22 + k * 17, t, 15.4, ink, 'nm l')).join('')}${own >= 0 ? chip(x + w - (b ? 37 : 24), y + h - 22, 16, own, pawned) : sp.price ? text(x + w - 10, y + h - 14, '$' + sp.price + 'K', 14.5, '#b6c3d9', 'nm r') : ''}</g>`;
     if (b) o += levels(x + w - 11, cy, b, s.R.top, own, true);
   }
   return o + mark;
@@ -198,22 +198,30 @@ export const dieArt = (n, o, size = 74) => { const c = o === null ? { token: '#e
 export const dieSvg = (n, o = null) => `<svg class="die" viewBox="-40 -40 80 86" aria-hidden="true">${dieArt(n, o)}</svg>`;
 
 // ---- The whole board: the parts that never change, and a layer for each part that does ----
+// Which way to go: a small arrow on the edge between Payday and the first space.
+const START = `<g transform="translate(${f1(S - C)} ${f1(S - 50)})"><circle r="17" fill="#7be0a5" stroke="#0a0e18" stroke-width="4"/><path d="M8 0H-7M-1-6.500-7.500 0-1 6.500" fill="none" stroke="#06281a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>`;
 export function boardSvg() {
   const a = C, b = S - C, W = b - a, p = (u, v) => f1(a + u * W) + ' ' + f1(a + v * W);
-  const shore = [[-0.02, 0.27], [0.06, 0.3], [0.12, 0.36], [0.24, 0.355], [0.27, 0.39], [0.2, 0.42], [0.25, 0.49], [0.33, 0.52], [0.32, 0.6], [0.4, 0.655], [0.5, 0.66], [0.57, 0.71], [0.63, 0.75], [0.655, 0.83], [0.67, 0.91], [0.665, 1.03]];
+  // The ocean along the left, by the Bay, Santa Cruz and Santa Monica, and a bay on the right for the beaches of Orange County.
+  const shores = [
+    [[[0.2, -0.03], [0.22, 0.07], [0.15, 0.17], [0.07, 0.25], [0.06, 0.315], [0.14, 0.343], [0.27, 0.355], [0.32, 0.42], [0.27, 0.5], [0.12, 0.57], [0.06, 0.62], [0.08, 0.665], [0.17, 0.68], [0.3, 0.695], [0.335, 0.78], [0.3, 0.9], [0.31, 1.03]], [[-0.1, 1.1], [-0.1, -0.1]]],
+    [[[0.8, -0.03], [0.78, 0.08], [0.85, 0.17], [0.93, 0.25], [0.945, 0.31], [0.86, 0.343], [0.74, 0.355], [0.685, 0.42], [0.72, 0.52], [0.8, 0.6], [0.9, 0.655], [1.03, 0.67]], [[1.1, 0.67], [1.1, -0.1]]],
+  ];
   // A smooth line through every point.
-  const at = (i) => shore[Math.max(0, Math.min(shore.length - 1, i))], bend = (q, m, k) => [q[0] + (m[0] - k[0]) / 6, q[1] + (m[1] - k[1]) / 6];
-  const line = 'M' + p(...shore[0]) + shore.slice(1).map((q, i) => 'C' + p(...bend(at(i), q, at(i - 1))) + ' ' + p(...bend(q, at(i), at(i + 2))) + ' ' + p(...q)).join('');
+  const smooth = (list) => { const at = (i) => list[Math.max(0, Math.min(list.length - 1, i))], bend = (q, m, k) => [q[0] + (m[0] - k[0]) / 6, q[1] + (m[1] - k[1]) / 6]; return 'M' + p(...list[0]) + list.slice(1).map((q, i) => 'C' + p(...bend(at(i), q, at(i - 1))) + ' ' + p(...bend(q, at(i), at(i + 2))) + ' ' + p(...q)).join(''); };
   let o = `<defs><radialGradient id="boom"><stop offset="0" stop-color="#ffbe55" stop-opacity=".75"/><stop offset=".55" stop-color="#ff8a3c" stop-opacity=".28"/><stop offset="1" stop-color="#ff8a3c" stop-opacity="0"/></radialGradient><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26365a"/><stop offset=".55" stop-color="#1c2943"/><stop offset="1" stop-color="#182238"/></linearGradient><linearGradient id="sea" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e4256"/><stop offset="1" stop-color="#0a2437"/></linearGradient><clipPath id="inner"><rect x="${a}" y="${a}" width="${W}" height="${W}" rx="16"/></clipPath></defs>`;
   o += `<rect width="${S}" height="${S}" rx="26" fill="#0a0e18"/><g clip-path="url(#inner)"><rect x="${a}" y="${a}" width="${W}" height="${W}" fill="url(#dusk)"/>`;
   // Hills, inland.
-  for (const [u, v, r] of [[0.5, 0.12, 1.2], [0.67, 0.38, 1], [0.93, 0.66, 1.1], [0.36, 0.27, 0.8]]) { const x = a + u * W, y = a + v * W; o += `<path d="M${f1(x - 95 * r)} ${f1(y + 26 * r)}q${f1(48 * r)} ${f1(-70 * r)} ${f1(82 * r)} ${f1(-16 * r)}q${f1(34 * r)} ${f1(-46 * r)} ${f1(108 * r)} ${f1(16 * r)}Z" fill="#fff" opacity=".045"/>`; }
-  o += `<path d="${line}L${p(-0.1, 1.1)}L${p(-0.1, 0.2)}Z" fill="url(#sea)"/>`;
-  for (const [w, q] of [[40, 0.06], [28, 0.09], [18, 0.14]]) o += `<path d="${line}" fill="none" stroke="#59cfe0" stroke-opacity="${q}" stroke-width="${w}" stroke-linejoin="round"/>`;
-  o += `<path d="${line}" fill="none" stroke="#a9e6ea" stroke-width="4" stroke-linejoin="round"/>`;
-  for (const [u, v, n] of [[0.07, 0.52, 3], [0.2, 0.74, 3], [0.06, 0.93, 4], [0.36, 0.86, 3], [0.52, 0.97, 3], [0.02, 0.4, 2]]) o += `<path d="M${p(u, v)}${'q9 -8 18 0t18 0'.repeat(n)}" fill="none" stroke="#7fdbe6" stroke-opacity=".32" stroke-width="3" stroke-linecap="round"/>`;
+  for (const [u, v, r] of [[0.5, 0.4, 1.1], [0.46, 0.64, 0.9], [0.82, 0.74, 1], [0.6, 0.72, 0.8]]) { const x = a + u * W, y = a + v * W; o += `<path d="M${f1(x - 95 * r)} ${f1(y + 26 * r)}q${f1(48 * r)} ${f1(-70 * r)} ${f1(82 * r)} ${f1(-16 * r)}q${f1(34 * r)} ${f1(-46 * r)} ${f1(108 * r)} ${f1(16 * r)}Z" fill="#fff" opacity=".045"/>`; }
+  for (const [list, far] of shores) {
+    const line = smooth(list);
+    o += `<path d="${line}${far.map((q) => 'L' + p(...q)).join('')}Z" fill="url(#sea)"/>`;
+    for (const [w, q] of [[40, 0.06], [28, 0.09], [18, 0.14]]) o += `<path d="${line}" fill="none" stroke="#59cfe0" stroke-opacity="${q}" stroke-width="${w}" stroke-linejoin="round"/>`;
+    o += `<path d="${line}" fill="none" stroke="#a9e6ea" stroke-width="4" stroke-linejoin="round"/>`;
+  }
+  for (const [u, v, n] of [[0.01, 0.35, 2], [0.18, 0.372, 1], [0.03, 0.96, 3], [0.2, 0.965, 2], [0.9, 0.36, 2], [0.88, 0.62, 2], [0.88, 0.04, 2]]) o += `<path d="M${p(u, v)}${'q9 -8 18 0t18 0'.repeat(n)}" fill="none" stroke="#7fdbe6" stroke-opacity=".32" stroke-width="3" stroke-linecap="round"/>`;
   o += '</g>';
-  o += '<g id="tiles">' + SPACES.map((_, i) => `<g data-tile="${i}"></g>`).join('') + '</g><g id="towns">' + [4, 3, 2, 5, 1, 6, 7, 0].map((d) => `<g data-town="${d}"></g>`).join('') + '</g><g id="marks"></g><g id="dice"></g><g id="cars">' + [2, 1, 0].map((k) => `<g class="car" data-car="${k}">${pieceArt(k)}</g>`).join('') + '</g><g id="dots"></g>';
+  o += '<g id="tiles">' + SPACES.map((_, i) => `<g data-tile="${i}"></g>`).join('') + '</g>' + START + '<g id="towns">' + [4, 5, 6, 3, 7, 2, 1, 0].map((d) => `<g data-town="${d}"></g>`).join('') + '</g><g id="marks"></g><g id="dice"></g><g id="cars">' + [2, 1, 0].map((k) => `<g class="car" data-car="${k}">${pieceArt(k)}</g>`).join('') + '</g><g id="dots"></g>';
   o += '<g id="hits">' + DISTRICTS.map((n, d) => { const [x, y] = centerOf(d); return `<rect class="hit" role="button" tabindex="0" data-district="${d}" aria-label="${n.name}" x="${f1(x - CELL / 2 + 4)}" y="${f1(y - CELL / 2 + 4)}" width="${f1(CELL - 8)}" height="${f1(CELL - 8)}" rx="18"/>`; }).join('') + SPACES.map((sp, i) => { const [x, y, w, h] = placeOf(i); return `<rect class="hit" role="button" tabindex="0" data-space="${i}" aria-label="${sp.name}" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"/>`; }).join('') + '</g>';
   return `<svg class="town" viewBox="0 0 ${S} ${S}" role="group" aria-label="The board: forty spaces around the edge, and the eight districts in the middle">${o}</svg>`;
 }
@@ -233,7 +241,8 @@ export function makeBoard(host, wide = () => false) {
   const put = (key, el, html) => { if (had.get(key) !== html) { had.set(key, html); el.innerHTML = html; } };
   const tiles = SPACES.map((_, i) => $(`[data-tile="${i}"]`)), towns = DISTRICTS.map((_, d) => $(`[data-town="${d}"]`)), cars = [0, 1, 2].map((k) => $(`[data-car="${k}"]`)), hits = SPACES.map((_, i) => $(`[data-space="${i}"]`));
   let at = [0, 0, 0], gone = [];
-  const park = () => at.forEach((i, k) => { const crowd = [0, 1, 2].filter((x) => at[x] === i && !gone.includes(x)), [x, y] = parkAt(i, k, crowd.length ? crowd : [k], wide()); cars[k].style.transform = `translate(${f1(x)}px,${f1(y)}px)`; cars[k].style.display = gone.includes(k) ? 'none' : ''; });
+  // Along the bottom everyone drives left, so the pieces turn to face that way.
+  const park = () => at.forEach((i, k) => { const crowd = [0, 1, 2].filter((x) => at[x] === i && !gone.includes(x)), [x, y] = parkAt(i, k, crowd.length ? crowd : [k], wide()); cars[k].style.transform = `translate(${f1(x)}px,${f1(y)}px)${i <= 10 ? ' scale(-1,1)' : ''}`; cars[k].style.display = gone.includes(k) ? 'none' : ''; });
   return {
     svg,
     draw(s, { marks = [], dots = [], dice = null, label = (i) => SPACES[i].name } = {}) {

@@ -10,7 +10,7 @@ export const usd = (n) => (n < 0 ? '−' : '') + (Math.abs(n) >= 1000 ? '$' + (M
 const pct = (n) => Math.round(n * 100) + '%';
 
 const SAME = (R) => [
-  { icon: L.dieSvg(5, 0), title: 'Roll and move.', text: `Two dice around 40 spaces. You get ${usd(R.payday)} each time you reach or pass Payday.` },
+  { icon: L.dieSvg(5, 0), title: 'Roll and move.', text: `Two dice, clockwise around 40 spaces. You get ${usd(R.payday)} each time you reach or pass Payday.` },
   { icon: L.districtSvg(2), title: 'Buy what you land on.', text: 'If it’s for sale you can buy it at the price shown. Pass, and it goes to a bid.' },
   { icon: L.flagSvg(1), title: 'Pay rent.', text: 'Land on somebody else’s place and you pay them. Tap any place to see what it charges and why.' },
   { icon: L.flagSvg(2), title: 'Trade.', text: 'On your turn, offer any mix of places and cash and ask for any mix back. You see the answer before you send it.' },
