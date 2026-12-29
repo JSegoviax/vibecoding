@@ -1,15 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DISTRICTS, inDistrict, LOTS, SIZE, SPACES } from '../src/landswell/board.js';
+import { BURGERS, DISTRICTS, inDistrict, LOTS, SIZE, SPACES } from '../src/landswell/board.js';
 import { act, actor, BANK, canBuild, fairDeal, newGame, popSides, priceOf, rentOf, valueOf, ways, worthOf } from '../src/landswell/engine.js';
 import { playOut, think } from '../src/landswell/minds.js';
 
 test('the board has forty spaces, 28 of them for sale, in whole districts', () => {
   const count = (k) => SPACES.filter((s) => s.kind === k).length;
   assert.equal(SIZE, 40); assert.equal(LOTS.length, 28);
-  assert.deepEqual(['hood', 'road', 'draw', 'news', 'block', 'fee'].map(count), [22, 4, 2, 3, 3, 2]);
+  assert.deepEqual(['hood', 'burger', 'draw', 'news', 'block', 'fee'].map(count), [22, 4, 2, 3, 3, 2]);
   assert.deepEqual(inDistrict.map((d) => d.length), [2, 3, 3, 3, 3, 3, 3, 2]);
-  assert.equal(new Set(SPACES.filter((s) => s.price).map((s) => s.name)).size, 28);
+  assert.equal(new Set(SPACES.filter((s) => s.kind === 'hood').map((s) => s.name)).size, 22);
+  assert.deepEqual(BURGERS, [5, 15, 25, 35], 'one burger stand in the middle of each side');
+  const dear = { LA: 0, NC: 0, OC: 0 }, cheap = { LA: 999, NC: 999, OC: 999 };
+  SPACES.filter((s) => s.kind === 'hood').forEach((s) => { const r = DISTRICTS[s.d].region; dear[r] = Math.max(dear[r], s.price); cheap[r] = Math.min(cheap[r], s.price); });
+  assert.ok(dear.LA < cheap.NC && dear.NC < cheap.OC, 'Los Angeles, then Nor Cal, then Orange County');
+  assert.equal(DISTRICTS[SPACES.find((s) => s.name === 'Brea').d].region, 'OC');
 });
 test('the same seed and the same moves always give the same match', () => {
   const moves = [], a = playOut('same', ['sharp', 'steady', 'steady'], {}, (_, m) => moves.push(m));
@@ -77,4 +82,4 @@ test('better play wins more, and no seat is far ahead', () => {
   assert.ok(wins(['rookie', 'steady', 'steady'], 500)[0] < 0.27);
   assert.ok(wins(['sharp', 'steady', 'steady'], 500)[0] > 0.33);
 });
-void DISTRICTS; void actor; void valueOf;
+void actor; void valueOf;

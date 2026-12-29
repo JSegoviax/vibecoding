@@ -1,7 +1,7 @@
 // How a match is played. The page, the tests and any later score server all run exactly this.
 // Money is in thousands of dollars. States are never changed in place: act() returns a new one.
 import { makeRng } from '../daily/rng.js';
-import { DISTRICTS, DRAWS, inDistrict, JAM, LOTS, ROADS, SIZE, SPACES } from './board.js';
+import { DISTRICTS, DRAWS, inDistrict, JAM, LOTS, BURGERS, SIZE, SPACES } from './board.js';
 import { BLOCK, NEWS } from './cards.js';
 
 export const SEATS = 3, YOU = 0, BANK = -1;
@@ -12,7 +12,7 @@ export const RULES = {
   rentIn: { slump: 0.5, steady: 1, boom: 2 },
   slump: 4,                                 // rounds a slump lasts
   rent: [0.15, 0.8, 1.8, 3], set: 2,      // of the list price, by how many buildings; a full district doubles bare lots
-  road: [0, 60, 130, 220, 350], draw: [0, 10, 22],
+  burger: [0, 60, 130, 220, 350], draw: [0, 10, 22],
   offers: 3, floor: 0.5,
 };
 const streams = new Map();
@@ -62,7 +62,7 @@ export const hasSet = (s, d, seat) => inDistrict[d].every((i) => s.owner[i] === 
 export function rentParts(s, i, n = 7, owner = s.owner[i]) {
   const sp = SPACES[i], parts = [];
   if (owner === BANK) return { total: 0, parts };
-  if (sp.kind === 'road') { const k = ROADS.filter((x) => s.owner[x] === owner).length; return { total: s.R.road[k], parts: [['freeways', k]] }; }
+  if (sp.kind === 'burger') { const k = BURGERS.filter((x) => s.owner[x] === owner).length; return { total: s.R.burger[k], parts: [['stands', k]] }; }
   if (sp.kind === 'draw') { const k = DRAWS.filter((x) => s.owner[x] === owner).length; return { total: s.R.draw[k] * n, parts: [['roll', n], ['each', s.R.draw[k]]] }; }
   let rent = sp.price * s.R.rent[s.built[i]];
   parts.push([s.built[i] ? 'buildings' : 'lot', round5(rent)]);

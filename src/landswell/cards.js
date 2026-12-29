@@ -1,18 +1,18 @@
 // Headlines move the market. Block parties move your money, or you.
 // `warm` is [district, dots]. Money is in thousands of dollars.
 export const NEWS = [
-  { text: 'A film crew falls in love with one street in Silver Lake, and stays all month.', warm: [[3, 2]] },
-  { text: 'Perfect waves, all week, all of Orange County’s coast.', warm: [[5, 2]] },
-  { text: 'The jacarandas bloom, and everyone drives to Pasadena to look at them.', warm: [[2, 2]] },
-  { text: 'Snow in Julian. The whole county wants a cabin.', warm: [[0, 3]] },
-  { text: 'The desert is covered in wildflowers. So is everyone’s feed.', warm: [[0, 2]] },
-  { text: 'June gloom won’t lift. The whole coast cools a little.', warm: [[4, -1], [5, -1], [6, -1], [7, -1]] },
-  { text: 'Someone finds free parking on the Westside. Word gets out.', warm: [[4, 2]] },
-  { text: 'A new train stop opens downtown in Orange, a day early.', warm: [[1, 3]] },
-  { text: 'The lane closure is over. It only took eleven years. North coast traffic moves again.', warm: [[6, 2]] },
-  { text: 'Dolphins in the bay, every morning at eight. San Diego can’t stop talking about it.', warm: [[7, 2]] },
+  { text: 'A film crew comes to Santa Cruz for a day and stays all month.', warm: [[3, 2]] },
+  { text: 'One very good restaurant opens in downtown Brea. Then four more.', warm: [[5, 2]] },
+  { text: 'The jacarandas bloom, and everyone drives to the Westside to look at them.', warm: [[2, 2]] },
+  { text: 'Whales off San Pedro, every morning at eight.', warm: [[0, 3]] },
+  { text: 'A tall ship docks in Long Beach, and nobody wants it to leave.', warm: [[0, 2]] },
+  { text: 'June gloom won’t lift. The Bay Area and Orange County cool a little.', warm: [[4, -1], [5, -1], [6, -1], [7, -1]] },
+  { text: 'Someone finds free parking in San Francisco. Word gets out.', warm: [[4, 2]] },
+  { text: 'A new train stop opens in Highland Park, a day early.', warm: [[1, 3]] },
+  { text: 'The lane closure is over. It only took eleven years. The beach cities are moving again.', warm: [[6, 2]] },
+  { text: 'Dolphins off Newport Beach. Nobody gets any work done.', warm: [[7, 2]] },
   { text: 'Buyers get nervous. Every boom has its bubble checked right now.', check: true },
-  { text: 'A heat wave sends everyone to the water. The coast warms up.', warm: [[4, 1], [5, 1], [6, 1], [7, 1]] },
+  { text: 'A heat wave hits. The Bay Area and all of Orange County warm up.', warm: [[4, 1], [5, 1], [6, 1], [7, 1]] },
 ];
 export const BLOCK = [
   { text: 'Your avocado tree finally has avocados.', cash: 50 },

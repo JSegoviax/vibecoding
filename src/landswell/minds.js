@@ -1,7 +1,7 @@
 // How the computer rivals think. They see what you see: the board, the odds and today's prices.
 // They never look at a die, a card or a bubble check before it happens.
 import { makeRng } from '../daily/rng.js';
-import { DISTRICTS, inDistrict, LOTS, ROADS, DRAWS, SPACES } from './board.js';
+import { DISTRICTS, inDistrict, LOTS, BURGERS, DRAWS, SPACES } from './board.js';
 import { act, actor, BANK, buildCost, canBuild, fairDeal, hasSet, lotsOf, lowestBid, newGame, popSides, priceOf, rentOf, round5, SEATS, valueOf, ways, worthOf, YOU } from './engine.js';
 
 export const STYLES = {
@@ -16,7 +16,7 @@ const left = (s) => Math.max(0, s.R.rounds - s.round);
 // What a side can expect a lot to bring from here on: today's worth, its rents, and what it could grow into.
 export function lotWorth(s, i, seat) {
   const sp = SPACES[i], turns = left(s) * (SEATS - 1 - s.out.filter((x) => x !== seat).length) * HIT;
-  if (sp.kind === 'road') { const k = ROADS.filter((x) => s.owner[x] === seat || x === i).length; return sp.price + turns * k * (s.R.road[k] - s.R.road[k - 1]) * 0.8 + turns * s.R.road[1] * 0.4; }
+  if (sp.kind === 'burger') { const k = BURGERS.filter((x) => s.owner[x] === seat || x === i).length; return sp.price + turns * k * (s.R.burger[k] - s.R.burger[k - 1]) * 0.8 + turns * s.R.burger[1] * 0.4; }
   if (sp.kind === 'draw') { const k = DRAWS.filter((x) => s.owner[x] === seat || x === i).length; return sp.price + turns * 7 * s.R.draw[k] * (k === 2 ? 1.3 : 1); }
   const mates = inDistrict[sp.d], mine = mates.filter((x) => x !== i && s.owner[x] === seat).length, theirs = mates.filter((x) => x !== i && s.owner[x] !== seat && s.owner[x] !== BANK).length;
   const size = mates.length, mood = s.mood[sp.d], swing = mood === 'boom' ? 0.75 : mood === 'slump' ? 1.35 : 1 + 0.03 * s.heat[sp.d];
@@ -66,7 +66,7 @@ function bestDeal(s, seat, st) {
   for (let to = 0; to < SEATS; to++) {
     if (to === seat || s.out.includes(to)) continue;
     const mine = lotsOf(s, seat).filter((i) => !s.built[i]), theirs = lotsOf(s, to).filter((i) => !s.built[i]);
-    const want = theirs.filter((i) => { const k = inDistrict[SPACES[i].d]; return k ? k.some((x) => s.owner[x] === seat) : SPACES[i].kind === 'road'; });
+    const want = theirs.filter((i) => { const k = inDistrict[SPACES[i].d]; return k ? k.some((x) => s.owner[x] === seat) : SPACES[i].kind === 'burger'; });
     for (const g of want) for (const give of [[], ...mine.filter((x) => SPACES[x].d !== SPACES[g].d || SPACES[g].d === undefined).map((x) => [x])]) {
       const d0 = { from: seat, to, give, get: [g], cash: 0 };
       if (!fairDeal(s, d0)) continue;
