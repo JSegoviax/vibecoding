@@ -36,12 +36,17 @@ export const portfolio = (s, seat) => {
   for (const i of lotsOf(s, seat)) v += SPACES[i].kind === 'hood' && hasSet(s, SPACES[i].d, seat) ? valueOf(s, i) + left(s) * 2 * HIT * SPACES[i].price * (s.R.rent[Math.max(grownTo(s), s.built[i])] - 0) * 0.55 : lotWorth(s, i, seat);
   return v;
 };
+// Nobody hands over more than this many times the price of what they get, however much they want it.
+const DEAREST = 2;
+const listed = (s, lots) => lots.reduce((n, i) => n + priceOf(s, i), 0);
+const mostCash = (s, give, get) => DEAREST * listed(s, get) - listed(s, give);
 // What a trade is worth to one side, in dollars, and why.
 export function dealGain(s, d, seat, spite = 0.35) {
   const t = { ...s, owner: s.owner.slice(), cash: s.cash.slice() };
   d.give.forEach((i) => { t.owner[i] = d.to; }); d.get.forEach((i) => { t.owner[i] = d.from; });
   t.cash[d.from] -= d.cash; t.cash[d.to] += d.cash;
-  const other = seat === d.from ? d.to : d.from;
+  const other = seat === d.from ? d.to : d.from, [gives, gets, pays] = seat === d.from ? [d.give, d.get, d.cash] : [d.get, d.give, -d.cash];
+  if (pays > 0 && pays > mostCash(s, gives, gets)) return { gain: -1e6, own: -1e6, theirs: 0 };
   const own = portfolio(t, seat) - portfolio(s, seat), theirs = portfolio(t, other) - portfolio(s, other);
   const short = Math.max(0, 80 - t.cash[seat]);
   return { gain: own - spite * Math.max(0, theirs) - short, own, theirs };
@@ -75,7 +80,7 @@ function bestDeal(s, seat, st) {
       if (!fairDeal(s, d0)) continue;
       const them = dealGain(s, d0, to, 0.35).gain;
       const ask = (s.nudge || 40) - them;   // cash that leaves the other side a little better off
-      const cash = Math.max(-s.cash[to] + 100, Math.ceil(ask / 10) * 10);
+      const cash = Math.max(-s.cash[to] + 100, -Math.floor(Math.max(0, mostCash(s, [g], give)) / 10) * 10, Math.ceil(ask / 10) * 10);
       const d = { ...d0, cash };
       if (cash > s.cash[seat] - 60 || !fairDeal(s, d)) continue;
       const me = dealGain(s, d, seat, st.spite).gain;

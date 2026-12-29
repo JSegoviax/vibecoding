@@ -310,6 +310,10 @@ export function act(old, m) {
     const d = { from: me, to: a, give: b, get: c, cash: e };
     need((s.phase === 'roll' || s.phase === 'done') && s.asked < s.R.offers && fairDeal(s, d), 'offer');
     s.deal = d; s.asked++;
+  } else if (verb === 'counter') {   // answer an offer with one of your own: the other side gets one yes or no
+    need(s.deal && !s.deal.again, 'counter');
+    const d = { from: s.deal.to, to: s.deal.from, give: a, get: b, cash: c, again: true };
+    need(fairDeal(s, d), 'offer'); s.log.push(['counter', d]); s.deal = d;
   } else if (verb === 'yes') { need(s.deal && fairDeal(s, s.deal), 'deal'); swap(s, s.deal); s.log.push(['deal', s.deal]); s.deal = null; }
   else if (verb === 'no') { need(s.deal, 'deal'); s.log.push(['nodeal', s.deal]); s.deal = null; s.snub = true; }
   else if (verb === 'end') {
