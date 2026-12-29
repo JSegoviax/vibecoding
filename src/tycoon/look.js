@@ -165,9 +165,25 @@ function levels(x, y, b, top, own, side) {
 }
 export const ring = (i, color = '#fff', cls = 'ring') => { const [x, y, w, h] = placeOf(i); return `<rect class="${cls}" x="${f1(x + 2)}" y="${f1(y + 2)}" width="${f1(w - 4)}" height="${f1(h - 4)}" rx="${w === h ? 20 : 11}" fill="${color}" fill-opacity=".14" stroke="${color}" stroke-width="7"/>`; };
 
-// ---- The cars ----
-export const carArt = (o) => { const c = SIDES[o]; return `<g><ellipse cx="0" cy="17" rx="29" ry="7" fill="#000" opacity=".5"/><path d="M-27 13V1c0-3 2-5 5-5l5-10c1-2 3-3 5-3H9c2 0 4 1 5 3l6 9c5 0 8 2 8 6v12c0 2-1 3-3 3h-49c-2 0-3-1-3-3Z" fill="${c.token}" stroke="#070b14" stroke-width="3" stroke-linejoin="round"/><path d="m-14-4 4-9h8v9ZM2-4v-9h7l6 9Z" fill="#dff0ff"/><circle cx="-15" cy="14" r="7" fill="#10161f" stroke="#cdd9ec" stroke-width="2.400"/><circle cx="16" cy="14" r="7" fill="#10161f" stroke="#cdd9ec" stroke-width="2.400"/><path d="${SIGIL[o](0, 5, 6)}" fill="${c.ink}"/><circle cx="26" cy="4" r="2.600" fill="#fff6c9"/></g>`; };
-// Where a car stops on a space, so three of them never hide each other or the owner's sign.
+// ---- The pieces ----
+// Each one stands on the same shadow, wears its side's color and carries its side's sign, so it is
+// clear whose it is whatever they picked. To add a piece, add a line here.
+const DARK = '#070b14', TIRE = 'fill="#10161f" stroke="#cdd9ec" stroke-width="2.400"', GLASS = '#dff0ff';
+const wheels = (a, b, y = 14, r = 7) => `<circle cx="${a}" cy="${y}" r="${r}" ${TIRE}/><circle cx="${b}" cy="${y}" r="${r}" ${TIRE}/>`;
+const body = (d, fill) => `<path d="${d}" fill="${fill}" stroke="${DARK}" stroke-width="3" stroke-linejoin="round"/>`;
+export const PIECES = [
+  { id: 'car', name: 'Car', art: (c, sign) => body('M-27 13V1c0-3 2-5 5-5l5-10c1-2 3-3 5-3H9c2 0 4 1 5 3l6 9c5 0 8 2 8 6v12c0 2-1 3-3 3h-49c-2 0-3-1-3-3Z', c.token) + `<path d="m-14-4 4-9h8v9ZM2-4v-9h7l6 9Z" fill="${GLASS}"/>${wheels(-15, 16)}${sign(0, 5, 6)}<circle cx="26" cy="4" r="2.600" fill="#fff6c9"/>` },
+  { id: 'van', name: 'Surf van', art: (c, sign) => `<path d="M-31-21c8-5 50-5 60-1-10 5-52 5-60 1Z" fill="#fff3d6" stroke="${DARK}" stroke-width="2.600" stroke-linejoin="round"/><path d="M-27-21H25" stroke="${c.edge}" stroke-width="2"/>` + body('M-28 13V-9c0-4 3-7 7-7h34c4 0 7 1 9 5l5 10c1 2 1 3 1 5v9c0 2-1 3-3 3h-50c-2 0-3-1-3-3Z', c.token) + `<path d="M-23-3v-8h10v8ZM-9-3v-8H1v8ZM5-3v-8h9l5 8Z" fill="${GLASS}"/><path d="M-27 1H27" stroke="#fff" stroke-opacity=".75" stroke-width="2.400"/>${wheels(-15, 16)}${sign(0, 8.5, 5)}` },
+  { id: 'truck', name: 'Food truck', art: (c, sign) => body('M-29 13v-33c0-2 1-3 3-3h38c2 0 3 1 3 3v9h7c2 0 3 1 4 3l3 8c1 1 1 2 1 4v6c0 2-1 3-3 3h-53c-2 0-3-1-3-3Z', c.token) + `<path d="M18-7h4l4 9h-8Z" fill="${GLASS}"/><path d="M-24-7H9v9h-33Z" fill="#241a10"/><path d="M-26-16H11l2 8h-41Z" fill="#fff"/><path d="M-20-16h7l-1 8h-8ZM-5-16h7v8h-7Z" fill="${c.edge}"/><path d="M-26 3H11" stroke="#fff" stroke-width="2.400"/>${wheels(-16, 17)}${sign(0, 9, 5)}` },
+  { id: 'board', name: 'Skateboard', art: (c, sign) => `<g transform="rotate(-24)"><path d="M-19-14v28M19-14v28" stroke="#cdd9ec" stroke-width="7" stroke-linecap="round"/><path d="M-19-14v28M19-14v28" stroke="${DARK}" stroke-width="2.500" stroke-linecap="round" stroke-dasharray="0 28"/><rect x="-33" y="-11" width="66" height="22" rx="11" fill="${c.token}" stroke="${DARK}" stroke-width="3"/><path d="M-20-5h9M-20 0h9M-20 5h9M11-5h9M11 0h9M11 5h9" stroke="${c.edge}" stroke-width="2.200" stroke-linecap="round"/></g>${sign(0, 0, 7)}` },
+  { id: 'skate', name: 'Roller skate', art: (c, sign) => body('M-17-25H3c1 0 2 1 2 2v11c0 3 2 5 6 6 9 2 15 4 15 11v3c0 1-1 2-2 2h-40c-2 0-3-1-3-3 1-11 0-20-1-29 0-2 1-3 3-3Z', c.token) + `<path d="M-18-19H5" stroke="#fff" stroke-width="4"/><path d="m1-12 6-3M2-7l6-4M7-3l5-5" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/>${wheels(-10, 15, 16, 6.5)}<circle cx="27" cy="11" r="3.200" fill="#ffb7a8" stroke="${DARK}" stroke-width="2"/>${sign(-7, -3, 6)}` },
+  { id: 'hat', name: 'Sun hat', art: (c, sign) => `<ellipse cx="0" cy="8" rx="33" ry="11" fill="${c.token}" stroke="${DARK}" stroke-width="3"/><path d="M-26 9c10 6 42 6 52 0" fill="none" stroke="${c.edge}" stroke-width="2" stroke-dasharray="4 3"/>` + body('M-18 6c-2-22 5-29 18-29S20-16 18 6c-9 5-27 5-36 0Z', c.token) + `<path d="M-18.500 6c0-3 0-5 .3-8 9 4 27 4 36.400 0 .3 3 .3 5 .3 8-9 5-28 5-37 0Z" fill="#fff" stroke="${DARK}" stroke-width="2"/>${sign(0, -10, 6)}` },
+];
+export const pieceArt = (o, id = 'car') => { const c = SIDES[o], p = PIECES.find((x) => x.id === id) || PIECES[0]; return `<g><ellipse cx="0" cy="18" rx="29" ry="7" fill="#000" opacity=".5"/>${p.art(c, (x, y, r) => `<path d="${SIGIL[o](x, y, r)}" fill="${c.ink}"/>`)}</g>`; };
+export const pieceSvg = (id, o = 0) => `<svg viewBox="-37 -31 74 60" aria-hidden="true">${pieceArt(o, id)}</svg>`;
+// Your rivals take the first pieces you left.
+export const piecesFor = (mine) => { const id = PIECES.some((p) => p.id === mine) ? mine : 'car'; return [id].concat(PIECES.map((p) => p.id).filter((x) => x !== id).slice(0, 2)); };
+// Where a piece stops on a space, so three of them never hide each other or the owner's sign.
 export function parkAt(i, seat, crowd, wide = false) {
   const [x, y, w, h] = placeOf(i), cx = x + w / 2, cy = y + h / 2, k = crowd.indexOf(seat), n = crowd.length;
   if (w === h) return [cx + (n > 1 ? (k - (n - 1) / 2) * 34 : 0), cy + 8 + (n > 1 ? (k - (n - 1) / 2) * 32 : 0)];
@@ -197,7 +213,7 @@ export function boardSvg() {
   o += `<path d="${line}" fill="none" stroke="#a9e6ea" stroke-width="4" stroke-linejoin="round"/>`;
   for (const [u, v, n] of [[0.07, 0.52, 3], [0.2, 0.74, 3], [0.06, 0.93, 4], [0.36, 0.86, 3], [0.52, 0.97, 3], [0.02, 0.4, 2]]) o += `<path d="M${p(u, v)}${'q9 -8 18 0t18 0'.repeat(n)}" fill="none" stroke="#7fdbe6" stroke-opacity=".32" stroke-width="3" stroke-linecap="round"/>`;
   o += '</g>';
-  o += '<g id="tiles">' + SPACES.map((_, i) => `<g data-tile="${i}"></g>`).join('') + '</g><g id="towns">' + [4, 3, 2, 5, 1, 6, 7, 0].map((d) => `<g data-town="${d}"></g>`).join('') + '</g><g id="marks"></g><g id="dice"></g><g id="cars">' + [2, 1, 0].map((k) => `<g class="car" data-car="${k}">${carArt(k)}</g>`).join('') + '</g><g id="dots"></g>';
+  o += '<g id="tiles">' + SPACES.map((_, i) => `<g data-tile="${i}"></g>`).join('') + '</g><g id="towns">' + [4, 3, 2, 5, 1, 6, 7, 0].map((d) => `<g data-town="${d}"></g>`).join('') + '</g><g id="marks"></g><g id="dice"></g><g id="cars">' + [2, 1, 0].map((k) => `<g class="car" data-car="${k}">${pieceArt(k)}</g>`).join('') + '</g><g id="dots"></g>';
   o += '<g id="hits">' + DISTRICTS.map((n, d) => { const [x, y] = centerOf(d); return `<rect class="hit" role="button" tabindex="0" data-district="${d}" aria-label="${n.name}" x="${f1(x - CELL / 2 + 4)}" y="${f1(y - CELL / 2 + 4)}" width="${f1(CELL - 8)}" height="${f1(CELL - 8)}" rx="18"/>`; }).join('') + SPACES.map((sp, i) => { const [x, y, w, h] = placeOf(i); return `<rect class="hit" role="button" tabindex="0" data-space="${i}" aria-label="${sp.name}" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"/>`; }).join('') + '</g>';
   return `<svg class="town" viewBox="0 0 ${S} ${S}" role="group" aria-label="The board: forty spaces around the edge, and the eight districts in the middle">${o}</svg>`;
 }
@@ -231,6 +247,7 @@ export function makeBoard(host, wide = () => false) {
     dice(d) {
       put('dice', $('#dice'), !d ? '' : `<g transform="translate(500 ${d.note ? 486 : 500})">${d.list.map((n, k) => `<g transform="translate(${(k - (d.list.length - 1) / 2) * 92} 0)"><g class="${d.roll ? 'toss' : ''}" style="animation-delay:${k * 60}ms">${dieArt(n, d.seat)}</g></g>`).join('')}${d.note ? `<text class="dname" y="82" fill="#fff">${esc(d.note)}</text>` : ''}</g>`);
     },
+    pieces(ids) { ids.forEach((id, k) => put('c' + k, cars[k], pieceArt(k, id))); },
     put(seat, i) { at = at.map((x, k) => (k === seat ? i : x)); park(); },
     place(list) { at = list.slice(); park(); },
     get at() { return at; },

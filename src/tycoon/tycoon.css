@@ -27,6 +27,16 @@
 .ct .dotnote > g { animation: ct-dot 2s ease-out both; }
 @keyframes ct-dot { 0% { opacity: 0; transform: translateY(16px) scale(.7) } 14% { opacity: 1; transform: translateY(0) scale(1.08) } 22%, 78% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateY(-10px) } }
 
+/* Pick your piece */
+.ct .pieces { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ct .pieces legend { padding: 0; margin-bottom: 7px; font-weight: 800; font-size: 16px; }
+.ct .pieces > div { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 6px; }
+.ct .pieces button { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 2px 7px; border-radius: 13px; background: var(--quiet); border: 2px solid var(--line); line-height: 1.12; }
+.ct .pieces button[aria-pressed=true] { background: #1b3a63; border-color: #fff; }
+.ct .pieces svg { width: 100%; max-width: 58px; height: auto; }
+.ct .pieces small { font-size: 12px; font-weight: 600; }
+@media (max-width: 429px) { .ct .pieces > div { grid-template-columns: repeat(3, minmax(0,1fr)); } .ct .pieces svg { max-width: 48px; } }
+
 /* How a boom works, in three pictures. */
 .ct .strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 7px; }
 .ct .strip li { display: grid; align-content: start; gap: 3px; padding: 6px 8px 10px; border-radius: 14px; background: var(--quiet); font-size: 13.5px; line-height: 1.28; }

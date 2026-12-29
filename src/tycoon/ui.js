@@ -35,6 +35,10 @@ export function start(root, opts = {}) {
   const calm = opts.fast || win.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ALL = SITE_BADGES.concat(G.BADGES);
   const board = L.makeBoard($('board'), () => win.matchMedia('(min-width: 820px)').matches);
+  // Which piece is yours. It changes how the board looks and nothing else, so you can swap in the middle of a match.
+  const myPiece = () => L.piecesFor(store.read(G.ID + ':piece', 'car'))[0];
+  const picker = () => `<fieldset class="pieces"><legend>Pick your piece</legend><div>${L.PIECES.map((p) => `<button data-piece="${p.id}" aria-pressed="${p.id === myPiece()}">${L.pieceSvg(p.id)}<small>${p.name}</small></button>`).join('')}</div></fieldset>`;
+  board.pieces(L.piecesFor(myPiece()));
   // A pause that Skip can cut short.
   let nudge = null;
   const wait = (ms) => new Promise((done) => {
@@ -529,7 +533,7 @@ export function start(root, opts = {}) {
   const setup = () => ({ mode: 'classic', level: 2, ...store.read(G.ID + ':setup', {}) });
   function drawChoose() {
     const now = setup(), old = aside(), mine = game.kind === 'free' && !s.over && game.moves.length, back = mine ? null : old;
-    $('choose').innerHTML = `<div class="pop"><h2>How do you want to play?</h2>
+    $('choose').innerHTML = `<div class="pop"><h2>How do you want to play?</h2>${picker()}
       <button class="btn go day" data-do="today">Today’s match<small>${table.day(today()) ? 'Played today. Go again for fun.' : 'Boomtown, 24 rounds, the same for everyone'}</small></button>
       ${back ? `<button class="btn day" data-do="resume">Carry on your ${G.MODES[back.mode].name} match<small>${G.LEVELS[back.level]} rivals</small></button>` : ''}
       <h3>Or set up your own</h3><div class="modes">${Object.entries(G.MODES).map(([k, m]) => `<button class="mode" data-set="mode" data-to="${k}" aria-pressed="${now.mode === k}">${k === 'classic' ? L.dieSvg(4, 0) : L.districtSvg(5)}<b>${m.name}</b><em>${m.end}</em><small>${m.about}</small></button>`).join('')}</div>
@@ -576,6 +580,7 @@ export function start(root, opts = {}) {
     const el = e.target.closest('button,[data-space],[data-district]'); if (!el || !root.contains(el) || el.disabled) return;
     const d = el.dataset;
     if (d.lot) lotMove(d.lot, +d.i);
+    else if (d.piece) { store.write(G.ID + ':piece', d.piece); board.pieces(L.piecesFor(d.piece)); sound.play('add'); for (const b of root.querySelectorAll('[data-piece]')) b.setAttribute('aria-pressed', String(b.dataset.piece === d.piece)); }
     else if (d.chip) { const l = trade[d.chip], i = +d.i; trade[d.chip] = l.includes(i) ? l.filter((x) => x !== i) : l.concat(i); drawSheet(); }
     else if (d.cash) { trade.cash = Math.max(-s.cash[trade.to], Math.min(s.cash[YOU], trade.cash + +d.cash)); drawSheet(); }
     else if (d.go) { marks = []; doMove(['go', +d.go]); }
@@ -604,7 +609,7 @@ export function start(root, opts = {}) {
   if (s.over && !game.counted) finish(); else draw();
   if (!opts.fast) frame();
   if (!store.read(G.ID + ':met2', false)) {
-    $('how').innerHTML = `<div class="pop"><h2>Own California</h2>${listHtml(firstRules(modeOf()).slice(0, 2))}${modeOf() === 'boom' ? `<h3>Dots under a district lead to a boom</h3>${boomStrip()}` : ''}${listHtml(firstRules(modeOf()).slice(-1))}<p class="note">This is today’s Boomtown match. For Classic, tap the line under the name. The question mark has every rule.</p><button class="btn go" data-do="begin">Start playing</button></div>`;
+    $('how').innerHTML = `<div class="pop"><h2>Own California</h2>${listHtml(firstRules(modeOf()).slice(0, 2))}${modeOf() === 'boom' ? `<h3>Dots under a district lead to a boom</h3>${boomStrip()}` : ''}${listHtml(firstRules(modeOf()).slice(-1))}${picker()}<p class="note">This is today’s Boomtown match. For Classic or another piece, tap the line under the name. The question mark has every rule.</p><button class="btn go" data-do="begin">Start playing</button></div>`;
     openDialog('how');
   }
   return { stop, get state() { return s; }, get game() { return game; }, get busy() { return busy; }, get rolled() { return rolled; }, DO, show, store, answer };
