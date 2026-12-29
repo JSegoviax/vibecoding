@@ -37,7 +37,7 @@ export function start(root, opts = {}) {
   const board = L.makeBoard($('board'), () => win.matchMedia('(min-width: 820px)').matches);
   // Which piece is yours. It changes how the board looks and nothing else, so you can swap in the middle of a match.
   const myPiece = () => L.piecesFor(store.read(G.ID + ':piece', 'car'))[0];
-  const picker = () => `<fieldset class="pieces"><legend>Pick your piece</legend><div>${L.PIECES.map((p) => `<button data-piece="${p.id}" aria-pressed="${p.id === myPiece()}">${L.pieceSvg(p.id)}<small>${p.name}</small></button>`).join('')}</div></fieldset>`;
+  const picker = () => `<fieldset class="pieces"><legend>Pick your piece</legend><div>${L.PIECES.map((p) => `<button data-piece="${p.id}" aria-label="${p.name}" aria-pressed="${p.id === myPiece()}">${L.pieceSvg(p.id)}<small>${p.name}</small></button>`).join('')}</div></fieldset>`;
   board.pieces(L.piecesFor(myPiece()));
   // A pause that Skip can cut short.
   let nudge = null;
@@ -609,7 +609,7 @@ export function start(root, opts = {}) {
   if (s.over && !game.counted) finish(); else draw();
   if (!opts.fast) frame();
   if (!store.read(G.ID + ':met2', false)) {
-    $('how').innerHTML = `<div class="pop"><h2>Own California</h2>${listHtml(firstRules(modeOf()).slice(0, 2))}${modeOf() === 'boom' ? `<h3>Dots under a district lead to a boom</h3>${boomStrip()}` : ''}${listHtml(firstRules(modeOf()).slice(-1))}${picker()}<p class="note">This is today’s Boomtown match. For Classic or another piece, tap the line under the name. The question mark has every rule.</p><button class="btn go" data-do="begin">Start playing</button></div>`;
+    $('how').innerHTML = `<div class="pop"><h2>Own California</h2>${picker()}${listHtml(firstRules(modeOf()).slice(0, 2))}${modeOf() === 'boom' ? `<h3>Dots under a district lead to a boom</h3>${boomStrip()}` : ''}${listHtml(firstRules(modeOf()).slice(-1))}<p class="note">This is today’s Boomtown match. For Classic or another piece, tap the line under the name. The question mark has every rule.</p><button class="btn go" data-do="begin">Start playing</button></div>`;
     openDialog('how');
   }
   return { stop, get state() { return s; }, get game() { return game; }, get busy() { return busy; }, get rolled() { return rolled; }, DO, show, store, answer };
