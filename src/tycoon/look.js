@@ -197,10 +197,20 @@ export function boardSvg() {
   o += `<path d="${line}" fill="none" stroke="#a9e6ea" stroke-width="4" stroke-linejoin="round"/>`;
   for (const [u, v, n] of [[0.07, 0.52, 3], [0.2, 0.74, 3], [0.06, 0.93, 4], [0.36, 0.86, 3], [0.52, 0.97, 3], [0.02, 0.4, 2]]) o += `<path d="M${p(u, v)}${'q9 -8 18 0t18 0'.repeat(n)}" fill="none" stroke="#7fdbe6" stroke-opacity=".32" stroke-width="3" stroke-linecap="round"/>`;
   o += '</g>';
-  o += '<g id="tiles">' + SPACES.map((_, i) => `<g data-tile="${i}"></g>`).join('') + '</g><g id="towns">' + [4, 3, 2, 5, 1, 6, 7, 0].map((d) => `<g data-town="${d}"></g>`).join('') + '</g><g id="marks"></g><g id="dice"></g><g id="cars">' + [2, 1, 0].map((k) => `<g class="car" data-car="${k}">${carArt(k)}</g>`).join('') + '</g>';
+  o += '<g id="tiles">' + SPACES.map((_, i) => `<g data-tile="${i}"></g>`).join('') + '</g><g id="towns">' + [4, 3, 2, 5, 1, 6, 7, 0].map((d) => `<g data-town="${d}"></g>`).join('') + '</g><g id="marks"></g><g id="dice"></g><g id="cars">' + [2, 1, 0].map((k) => `<g class="car" data-car="${k}">${carArt(k)}</g>`).join('') + '</g><g id="dots"></g>';
   o += '<g id="hits">' + DISTRICTS.map((n, d) => { const [x, y] = centerOf(d); return `<rect class="hit" role="button" tabindex="0" data-district="${d}" aria-label="${n.name}" x="${f1(x - CELL / 2 + 4)}" y="${f1(y - CELL / 2 + 4)}" width="${f1(CELL - 8)}" height="${f1(CELL - 8)}" rx="18"/>`; }).join('') + SPACES.map((sp, i) => { const [x, y, w, h] = placeOf(i); return `<rect class="hit" role="button" tabindex="0" data-space="${i}" aria-label="${sp.name}" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"/>`; }).join('') + '</g>';
   return `<svg class="town" viewBox="0 0 ${S} ${S}" role="group" aria-label="The board: forty spaces around the edge, and the eight districts in the middle">${o}</svg>`;
 }
+// How a boom works, in three pictures: dots filling up, the boom, the crash. The same drawings as the board.
+export function boomStrip(R) {
+  const d = 5, lots = inDistrict[d], owner = SPACES.map(() => -1), built = SPACES.map(() => 0);
+  lots.forEach((i, k) => { owner[i] = k === 1 ? 1 : 0; });
+  const at = (mood, heat) => ({ R, owner, built, pawned: SPACES.map(() => false), mood: DISTRICTS.map(() => mood), heat: DISTRICTS.map(() => heat) });
+  const one = (mood, heat, title, text) => `<li><svg viewBox="-128 -104 256 226" aria-hidden="true">${districtArt(at(mood, heat), d, { x: 0, y: 8 }).replace('url(#boom)', '#ff9a3c33')}</svg><b>${title}</b><span>${text}</span></li>`;
+  return `<ol class="strip">${one('steady', 3, 'Dots fill up', 'Buying, building or paying rent there adds one.')}${one('boom', 5, 'Five dots: boom', 'Prices go up by half and rents double.')}${one('slump', 0, 'Then a crash', `Prices and rents drop for ${R.slump} rounds.`)}</ol>`;
+}
+// A note over a district's dots when some arrive or go.
+export const dotNote = (d, n) => { const [x, y] = centerOf(d), t = `${n > 0 ? '+' : '−'}${Math.abs(n)} ${Math.abs(n) === 1 ? 'dot' : 'dots'}`; return `<g class="dotnote" transform="translate(${f1(x)} ${f1(y + 102)})"><g><rect x="-62" y="-19" width="124" height="38" rx="19" fill="${n > 0 ? '#ff9a3c' : '#39445c'}" stroke="#fff" stroke-width="2.500"/><text class="num" y="8.500" font-size="24" fill="${n > 0 ? '#2a1200' : '#fff'}">${t}</text></g></g>`; };
 export function makeBoard(host, wide = () => false) {
   host.insertAdjacentHTML('afterbegin', boardSvg());
   const svg = host.querySelector('svg.town'), $ = (q) => svg.querySelector(q), had = new Map();
@@ -210,10 +220,11 @@ export function makeBoard(host, wide = () => false) {
   const park = () => at.forEach((i, k) => { const crowd = [0, 1, 2].filter((x) => at[x] === i && !gone.includes(x)), [x, y] = parkAt(i, k, crowd.length ? crowd : [k], wide()); cars[k].style.transform = `translate(${f1(x)}px,${f1(y)}px)`; cars[k].style.display = gone.includes(k) ? 'none' : ''; });
   return {
     svg,
-    draw(s, { marks = [], dice = null, label = (i) => SPACES[i].name } = {}) {
+    draw(s, { marks = [], dots = [], dice = null, label = (i) => SPACES[i].name } = {}) {
       SPACES.forEach((_, i) => { put('t' + i, tiles[i], tileArt(s, i)); const l = label(i); if (had.get('l' + i) !== l) { had.set('l' + i, l); hits[i].setAttribute('aria-label', l); } });
       DISTRICTS.forEach((_, d) => put('d' + d, towns[d], districtArt(s, d)));
       put('m', $('#marks'), marks.map(([i, color, cls]) => ring(i, color, cls)).join(''));
+      put('dots', $('#dots'), dots.map(([d, n]) => dotNote(d, n)).join(''));
       this.dice(dice);
       gone = s.out; park();
     },

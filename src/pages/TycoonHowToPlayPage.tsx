@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { TYCOON_PATH } from '../config/games'
-import { listHtml, rulesFor } from '../tycoon/rules.js'
+import { boomStrip, listHtml, rulesFor } from '../tycoon/rules.js'
 import '../dicemarch/dicemarch.css'
 import '../tycoon/tycoon.css'
 
@@ -30,6 +30,9 @@ export function TycoonHowToPlayPage() {
 
         <h2>Boomtown</h2>
         <div dangerouslySetInnerHTML={{ __html: listHtml(rulesFor('boom')) }} />
+
+        <h3>How a boom works</h3>
+        <div dangerouslySetInnerHTML={{ __html: boomStrip() }} />
 
         <h2>Classic</h2>
         <div dangerouslySetInnerHTML={{ __html: listHtml(rulesFor('classic')) }} />

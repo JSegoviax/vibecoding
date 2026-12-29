@@ -10,7 +10,7 @@
 .ct .town .dname { font-size: 29px; font-weight: 800; }
 .ct .town .cn { font-size: 24px; font-weight: 800; }
 .ct .town .wide { display: none; }
-.ct #tiles, .ct #towns, .ct #marks, .ct #dice, .ct #cars { pointer-events: none; }
+.ct #dots, .ct #tiles, .ct #towns, .ct #marks, .ct #dice, .ct #cars { pointer-events: none; }
 .ct .car { transition: transform .1s linear; will-change: transform; }
 .ct .hit { fill: #0000; cursor: pointer; }
 .ct .hit:hover { fill: #ffffff0f; }
@@ -23,6 +23,19 @@
 @keyframes ct-pop { 0% { opacity: 1; transform: scale(1.35) } 60% { opacity: 1; transform: scale(1) } 100% { opacity: 0 } }
 @keyframes ct-glow { 50% { opacity: .55 } }
 @keyframes ct-toss { 0% { transform: translate(120px,-210px) rotate(-400deg) scale(.5) } 60% { transform: translate(0,-12px) rotate(18deg) scale(1.14) } }
+
+.ct .dotnote > g { animation: ct-dot 2s ease-out both; }
+@keyframes ct-dot { 0% { opacity: 0; transform: translateY(16px) scale(.7) } 14% { opacity: 1; transform: translateY(0) scale(1.08) } 22%, 78% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateY(-10px) } }
+
+/* How a boom works, in three pictures. */
+.ct .strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 7px; }
+.ct .strip li { display: grid; align-content: start; gap: 3px; padding: 6px 8px 10px; border-radius: 14px; background: var(--quiet); font-size: 13.5px; line-height: 1.28; }
+.ct .strip svg { width: 100%; height: auto; }
+.ct .strip text { font-family: Inter, system-ui, sans-serif; font-weight: 800; text-anchor: middle; font-size: 27px; }
+.ct .strip .num { font-size: 18.5px; }
+.ct .strip b { font-size: 14.5px; font-weight: 800; line-height: 1.2; }
+.ct .strip span { color: #c9d4e6; }
+.ct .about .strip { margin-top: 12px; }
 
 /* A headline, a boom or somebody going broke gets a card over the middle of the board. */
 .ct .scene { position: absolute; left: 50%; top: 50%; width: min(66%, 400px); transform: translate(-50%,-50%); display: none; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 18px; background: #131b2b; border: 2px solid #fff; color: var(--ink); pointer-events: none; font-size: 14.5px; line-height: 1.3; }

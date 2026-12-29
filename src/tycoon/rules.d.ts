@@ -5,4 +5,6 @@ export interface Rule {
   text: string
 }
 export function rulesFor(mode: 'boom' | 'classic'): Rule[]
+/** Three pictures: dots filling up, the boom, the crash */
+export function boomStrip(): string
 export function listHtml(rules: Rule[]): string

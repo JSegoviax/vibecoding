@@ -31,7 +31,7 @@ export function rulesFor(mode) {
     { icon: L.flagSvg(0), title: 'You start with two places.', text: `They’re free, and so are your rivals’. You also get ${usd(RULES.cash)} in cash.` }, ...SAME(RULES),
     { icon: L.dieSvg(3, 0), title: 'Three detours.', text: 'Spend one after a roll to go one space more or less. You have three for the whole match.' },
     { icon: L.districtSvg(1), title: 'Own a whole district to build.', text: 'Rent on bare lots doubles. Then build up to three times on each place, evenly.' },
-    { icon: L.districtSvg(5), title: 'Five dots start a boom.', text: `Buying, building and paying rent each add a dot. In a boom prices are ${pct(boom / steady)} of normal and rents double.` },
+    { icon: L.districtSvg(5), title: 'Five dots start a boom.', text: `Every district has five dots under its name. Buying, building or paying rent there each add one, and headlines can too. At five, prices are ${pct(boom / steady)} of normal and rents double.` },
     { icon: L.districtSvg(7), title: 'Every boom ends.', text: `Each round a die decides, and the risk grows. A crash cuts prices to ${pct(slump)} and rents to half for ${RULES.slump} rounds.` },
     { icon: L.districtSvg(4), title: 'Sell any time.', text: 'The bank buys a place back at today’s price. Sell during a boom and you keep the difference.' },
     { icon: ic('burger'), title: 'Quick Cali Burger.', text: `The more stands you own, the more lunch costs: ${RULES.burger.slice(1).map(usd).join(', ')}.` },
@@ -46,7 +46,7 @@ export const firstRules = (mode) => (mode === 'classic' ? [
 ] : [
   { icon: L.dieSvg(5, 0), title: 'Roll, and buy what you land on.', text: 'Rivals pay you rent when they stop there.' },
   { icon: L.districtSvg(2), title: 'Trade for a whole district.', text: 'Then you can build, and rents climb fast.' },
-  { icon: L.districtSvg(5), title: 'Five dots start a boom.', text: 'Prices jump and rents double, until it crashes.' },
   { icon: L.starSvg(true), title: `The richest after ${RULES.rounds} rounds wins.`, text: 'Tap any place for its price and rent.' },
 ]);
 export const listHtml = (rules) => `<ul class="how">${rules.map((r) => `<li>${r.icon}<p><b>${r.title}</b> ${r.text}</p></li>`).join('')}</ul>`;
+export const boomStrip = () => L.boomStrip(RULES);

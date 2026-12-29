@@ -12,7 +12,7 @@ import { act, actor, BANK, bare, buildCost, canBuild, fairDeal, half, hasSet, is
 import { dealGain, STYLES, think } from './minds.js';
 import * as G from './game.js';
 import * as L from './look.js';
-import { firstRules, listHtml, rulesFor, usd } from './rules.js';
+import { boomStrip, firstRules, listHtml, rulesFor, usd } from './rules.js';
 import { PAGE } from './page.js';
 
 const NAMES = ['You', 'Rust', 'Gold'];
@@ -43,7 +43,7 @@ export function start(root, opts = {}) {
     nudge = end;
   });
 
-  let view = 'play', game = null, s = null, shown = null, busy = false, hurry = false, run = 0, rolled = false, news = [], log = [], scene = null, marks = [], dice = null, limit = null, bid = null, trade = null, sheet = null, sheetNote = '', stopped = false,
+  let view = 'play', game = null, s = null, shown = null, busy = false, hurry = false, run = 0, rolled = false, news = [], log = [], scene = null, marks = [], dots = [], dice = null, limit = null, bid = null, trade = null, sheet = null, sheetNote = '', stopped = false,
     deltas = [null, null, null], held = null, went = 7;
 
   const read = () => ({ streak: store.read('streak', newStreak()), site: store.read('site', { returns: 0 }), game: { ...G.newStats(), ...store.read(G.ID + ':stats', {}) }, earned: store.read('badges', {}) });
@@ -55,7 +55,7 @@ export function start(root, opts = {}) {
   function open(next, moves = [], counted = false) {
     game = { ...next, moves: moves.slice(), counted };
     s = moves.length ? G.replay(game.setup, game.moves) : G.begin(game.setup);
-    shown = s; held = s.cash.slice(); busy = false; hurry = false; rolled = false; news = []; log = []; scene = null; marks = []; dice = null; limit = null; bid = null; trade = null; deltas = [null, null, null]; run++;
+    shown = s; held = s.cash.slice(); busy = false; hurry = false; rolled = false; news = []; log = []; scene = null; marks = []; dots = []; dice = null; limit = null; bid = null; trade = null; deltas = [null, null, null]; run++;
     board.place(s.at); save();
     if (!s.over && G.theirs(s)) advance();
   }
@@ -96,6 +96,11 @@ export function start(root, opts = {}) {
   const line = (t, me = false, small = false) => { news.push({ t, me, small }); log.push({ text: t, me }); };
   // What to say when it's your turn: what touched you, or else the last thing that mattered.
   const gist = () => { const big = news.filter((x) => !x.small), yours = big.filter((x) => x.me); return (yours.length ? yours.slice(-2) : big.slice(-1)).map((x) => x.t).join(' '); };
+  const dotsIn = (was, next) => (was.R.booms ? DISTRICTS.map((_, d) => [d, next.heat[d] - was.heat[d]]).filter(([d, n]) => n && was.mood[d] === 'steady' && next.mood[d] === 'steady') : []);
+  // The same in words, for a district that just changed: how many dots it has, and what's next.
+  const dotWords = (was, next, i) => { const d = SPACES[i].d, hit = SPACES[i].kind === 'hood' && dotsIn(was, next).find(([x]) => x === d); return !hit ? '' : ` ${DISTRICTS[d].name} ${hit[1] > 0 ? 'gets' : 'loses'} a dot: ${next.heat[d]} of ${next.R.hot}${next.heat[d] === next.R.hot - 1 ? ', one more and it booms' : ''}.`; };
+  // And before you choose: what buying or building here does to its district.
+  const dotAhead = (st, i) => { const sp = SPACES[i]; if (!st.R.booms || sp.kind !== 'hood' || st.mood[sp.d] !== 'steady') return ''; const n = st.heat[sp.d] + 1; return n >= st.R.hot ? 'Starts a boom' : `+1 dot, ${n} of ${st.R.hot}`; };
   const districtOf = (i) => DISTRICTS[SPACES[i].d].name;
   const setting = (i, k, st) => { const sp = SPACES[i]; if (sp.kind !== 'hood') return ''; const n = inDistrict[sp.d].filter((x) => st.owner[x] === k).length, all = inDistrict[sp.d].length; return n === all ? ` ${k === YOU ? 'You own' : NAMES[k] + ' owns'} all of ${districtOf(i)}.` : ''; };
   // How a rent adds up, in words.
@@ -118,12 +123,13 @@ export function start(root, opts = {}) {
   const showScene = (kind, title, text, icon = '') => { scene = { kind, title, text, icon }; };
   async function beat(l, was, next, id) {
     const [what, a, b, c, d] = l, mine = (k) => k === YOU, turn = was.seat, fast = !mine(turn);
-    const settle = () => { shown = next; };
+    // The board catches up here, and any district that got or lost dots says so.
+    const settle = () => { if (shown !== next) dots = dotsIn(was, next); shown = next; };
     if (what === 'payday') { line(says(a, 'gets', 'get') + ' ' + usd(was.R.payday) + ' at Payday.', mine(a)); return 0; }
     if (what === 'moved') { scene = null; drawBoard(); await drive(a, b, c, id); return 0; }
     if (what === 'rent') {
       settle(); const sum = c, n = went;
-      marks = [[b, L.SIDES[d].token]]; line(`${says(a, 'pays', 'pay')} ${d === YOU ? 'you' : NAMES[d]} ${usd(sum)} at ${the(b)}. ${working(was, b, n, sum)}`, mine(a) || mine(d));
+      marks = [[b, L.SIDES[d].token]]; line(`${says(a, 'pays', 'pay')} ${d === YOU ? 'you' : NAMES[d]} ${usd(sum)} at ${the(b)}. ${working(was, b, n, sum)}${mine(a) || mine(d) ? dotWords(was, next, b) : ''}`, mine(a) || mine(d));
       sound.play(mine(d) ? 'win' : mine(a) ? 'lose' : 'thud');
       return mine(a) || mine(d) ? 1700 : 850;
     }
@@ -142,7 +148,7 @@ export function start(root, opts = {}) {
     if (what === 'bought') {
       settle(); marks = [[b, L.SIDES[a].token, 'ring pop']];
       const list2 = priceOf(was, b), deal = c !== list2 && was.auction ? ` That’s ${usd(Math.abs(list2 - c))} ${c < list2 ? 'under' : 'over'} the price.` : '';
-      line(`${says(a, 'buys', 'buy')} ${the(b)} for ${usd(c)}.${deal}${setting(b, a, next)}`, mine(a)); sound.play(mine(a) ? 'card' : 'add'); return mine(a) ? 700 : 850;
+      line(`${says(a, 'buys', 'buy')} ${the(b)} for ${usd(c)}.${deal}${setting(b, a, next)}${mine(a) ? dotWords(was, next, b) : ''}`, mine(a)); sound.play(mine(a) ? 'card' : 'add'); return mine(a) ? 700 : 850;
     }
     if (what === 'bid') { settle(); bid = null; if (!hurry && !next.auction) return 0; return Math.max(60, 300 - (b / Math.max(1, SPACES[was.auction.lot].price)) * 260); }
     if (what === 'auction') {
@@ -150,8 +156,8 @@ export function start(root, opts = {}) {
       else if (b[0] === BANK) line('Nobody bids for ' + placeName(a) + '.');
       return 500;
     }
-    if (what === 'built') { settle(); marks = [[b, L.SIDES[a].token, 'ring pop']]; line(`${says(a, 'builds', 'build')} ${c === was.R.top ? 'a tower' : 'a house'} in ${placeName(b)}. Rent there is now ${usd(rentOf(next, b, 7))}.`, mine(a)); sound.play('add'); return mine(a) ? 250 : 650; }
-    if (what === 'sold') { settle(); line(`${says(a, 'sells', 'sell')} ${the(b)} for ${usd(c)}.`, mine(a)); sound.play('card'); return mine(a) ? 300 : 800; }
+    if (what === 'built') { settle(); marks = [[b, L.SIDES[a].token, 'ring pop']]; line(`${says(a, 'builds', 'build')} ${c === was.R.top ? 'a tower' : 'a house'} in ${placeName(b)}. Rent there is now ${usd(rentOf(next, b, 7))}.${mine(a) ? dotWords(was, next, b) : ''}`, mine(a)); sound.play('add'); return mine(a) ? 250 : 650; }
+    if (what === 'sold') { settle(); line(`${says(a, 'sells', 'sell')} ${the(b)} for ${usd(c)}.${mine(a) ? dotWords(was, next, b) : ''}`, mine(a)); sound.play('card'); return mine(a) ? 300 : 800; }
     if (what === 'pawned') { settle(); line(`${says(a, 'mortgages', 'mortgage')} ${the(b)} for ${usd(c)}.`, mine(a)); return mine(a) ? 250 : 500; }
     if (what === 'lifted') { settle(); line(`${says(a, 'pays', 'pay')} ${usd(c)} to get ${the(b)} back from the bank.`, mine(a)); return mine(a) ? 250 : 600; }
     if (what === 'razed') { settle(); line(`${says(a, 'sells', 'sell')} a ${was.built[b] === was.R.top ? 'tower' : 'house'} in ${placeName(b)} back for ${usd(c)}.`, mine(a)); return mine(a) ? 250 : 450; }
@@ -162,7 +168,7 @@ export function start(root, opts = {}) {
       line(`Deal. ${says(p, 'gets', 'get')} ${part(p)}. ${says(q, 'gets', 'get')} ${part(q)}.${sets}`, mine(p) || mine(q)); sound.play('win'); return mine(p) || mine(q) ? 1100 : 1500;
     }
     if (what === 'nodeal') { settle(); line(a.to === YOU ? 'You turn it down.' : (a.from === YOU ? '' : NAMES[a.from] + ' offers a trade. ') + says(a.to, 'says', 'say') + ' no.', mine(a.from) || mine(a.to)); return 700; }
-    if (what === 'talk') { settle(); line(`${says(a, 'talks', 'talk')} up ${DISTRICTS[b].name}.`, mine(a)); sound.play('add'); return 700; }
+    if (what === 'talk') { settle(); line(`${says(a, 'talks', 'talk')} up ${DISTRICTS[b].name}.${next.mood[b] === 'steady' ? ` It has ${plural(next.heat[b], 'dot')} now.` : ''}`, mine(a)); sound.play('add'); return 700; }
     if (what === 'boom') { settle(); showScene('boom', 'Boom: ' + DISTRICTS[a].name, 'Prices up by half. Rents double.', L.districtSvg(a)); line(`Boom: ${DISTRICTS[a].name}. Prices are up by half and rents double.`, inDistrict[a].some((i) => next.owner[i] === YOU)); sound.play('cheer'); draw(); return 1500; }
     if (what === 'held' || what === 'pop') {
       dice = { list: [b], seat: null, roll: !calm, note: DISTRICTS[a].name }; drawBoard(); sound.play('roll'); await wait(750); if (id !== run) return 0;
@@ -179,7 +185,11 @@ export function start(root, opts = {}) {
     return fast ? 200 : 0;
   }
   function cardMoney(card, was, next, a) {
-    if (card.pass || card.jam || card.near || card.back || card.warm || card.check || card.to) return '';
+    if (card.pass || card.jam || card.near || card.back || card.check || card.to) return '';
+    if (card.warm) {
+      const got = dotsIn(was, next), by = (n) => got.filter(([, x]) => x === n).map(([d]) => DISTRICTS[d].name), sizes = [...new Set(got.map(([, n]) => n))];
+      return sizes.map((n) => ` ${list(by(n))} ${n > 0 ? (by(n).length > 1 ? 'get' : 'gets') : by(n).length > 1 ? 'lose' : 'loses'} ${plural(Math.abs(n), 'dot')}${by(n).length > 1 ? ' each' : ''}.`).join('') || (next.log.some((x) => x[0] === 'boom') ? '' : ' No dots change.');
+    }
     const n = next.owed ? -next.owed.sum : next.cash[a] - was.cash[a] - next.log.filter((x) => x[0] === 'payday').length * was.R.payday;
     return n ? ' ' + (n > 0 ? '+' : '') + usd(n) + '.' : card.perBuilding ? ' No buildings, so nothing changes.' : '';
   }
@@ -187,7 +197,7 @@ export function start(root, opts = {}) {
   async function play(m) {
     const id = run, was = s, who = actor(was), next = act(was, m);
     if (m[0] === 'go' || m[0] === 'try') went = m[0] === 'go' ? m[1] : was.dice[0] + was.dice[1];
-    s = next; scene = null; marks = [];
+    s = next; scene = null; marks = []; dots = [];
     if ((m[0] === 'go' || m[0] === 'try') && who !== YOU) {
       const n = was.dice[0] + was.dice[1];
       dice = { list: was.dice, seat: who, roll: !calm }; line(`${NAMES[who]} rolls ${n}${m[0] === 'go' && m[1] !== n ? ' and spends a detour to go ' + m[1] : ''}.`, false, true); sound.play('roll'); draw(); await wait(600); if (id !== run) return false;
@@ -365,7 +375,7 @@ export function start(root, opts = {}) {
     const free = myTurn() && !(s.phase === 'roll' && rolled), owing = myTurn() && ['owe', 'buy'].includes(s.phase), out = [], hood = SPACES[i].kind === 'hood';
     if (s.owner[i] !== YOU) return '';
     const b = (what, text, on, why = '') => out.push(`<button class="btn${what === 'build' && on ? ' go' : ''}" data-lot="${what}" data-i="${i}" ${on ? '' : 'disabled'}>${text}${why && !small ? `<small>${why}</small>` : ''}</button>`);
-    if (hood && s.built[i] < s.R.top && hasSet(s, SPACES[i].d, YOU)) { const c = buildCost(s, i), t = { ...s, built: s.built.map((x, k) => (k === i ? x + 1 : x)) }, even = inDistrict[SPACES[i].d].every((x) => s.built[x] >= s.built[i]); b('build', `Build ${usd(c)}`, free && canBuild(s, i, YOU), even ? `Rent ${usd(rentOf(s, i, 7))} to ${usd(rentOf(t, i, 7))}` : 'Build on the others first'); }
+    if (hood && s.built[i] < s.R.top && hasSet(s, SPACES[i].d, YOU)) { const c = buildCost(s, i), t = { ...s, built: s.built.map((x, k) => (k === i ? x + 1 : x)) }, even = inDistrict[SPACES[i].d].every((x) => s.built[x] >= s.built[i]); b('build', `Build ${usd(c)}`, free && canBuild(s, i, YOU), even ? `Rent ${usd(rentOf(s, i, 7))} to ${usd(rentOf(t, i, 7))}${dotAhead(s, i) ? '. ' + dotAhead(s, i) : ''}` : 'Build on the others first'); }
     if (isClassic(s)) {
       if (s.built[i]) { const top = inDistrict[SPACES[i].d].every((x) => s.built[x] <= s.built[i]); b('raze', `Sell a ${s.built[i] === s.R.top ? 'tower' : 'house'} ${signed(round5(buildCost(s, i) / 2))}`, (free || owing) && top, top ? '' : 'Sell from the others first'); }
       if (s.pawned[i]) b('lift', `Pay it off ${usd(liftCost(s, i))}`, free && s.cash[YOU] >= liftCost(s, i), 'It earns rent again');
@@ -387,7 +397,7 @@ export function start(root, opts = {}) {
   function districtSheet(d) {
     const st = shown;
     return `<h2>${L.districtSvg(d)}${DISTRICTS[d].name}</h2><svg class="art" viewBox="-150 -150 300 ${st.R.booms ? 270 : 250}" aria-hidden="true"><defs><radialGradient id="boom2"><stop offset="0" stop-color="#ffbe55" stop-opacity=".75"/><stop offset="1" stop-color="#ff8a3c" stop-opacity="0"/></radialGradient></defs>${L.districtArt(st, d, { label: false, x: 0, y: 10 }).replace('#boom)', '#boom2)')}</svg>
-      ${st.R.booms ? `<p>${moodWords(st, d)}</p>` : ''}<ul class="lots">${inDistrict[d].map((i) => `<li><button data-space="${i}"><b>${placeName(i)}</b><small>${st.owner[i] === BANK ? 'For sale at ' + usd(priceOf(st, i)) : `${NAMES[st.owner[i]]}, ${st.pawned[i] ? 'mortgaged' : 'rent ' + usd(rentOf(st, i, 7))}`}</small></button>${ownerTag(st, i)}</li>`).join('')}</ul>`;
+      ${st.R.booms ? `<p>${moodWords(st, d)}</p>${st.mood[d] === 'steady' ? '<p class="note">Buying, building or paying rent here adds a dot. A beach day adds two, headlines can add or take some, and selling a place to the bank takes one.</p>' : ''}` : ''}<ul class="lots">${inDistrict[d].map((i) => `<li><button data-space="${i}"><b>${placeName(i)}</b><small>${st.owner[i] === BANK ? 'For sale at ' + usd(priceOf(st, i)) : `${NAMES[st.owner[i]]}, ${st.pawned[i] ? 'mortgaged' : 'rent ' + usd(rentOf(st, i, 7))}`}</small></button>${ownerTag(st, i)}</li>`).join('')}</ul>`;
   }
   const bySet = (st, k) => { const lots = lotsOf(st, k), groups = DISTRICTS.map((x, d) => ({ name: x.name, d, lots: lots.filter((i) => SPACES[i].d === d), all: inDistrict[d].length })).filter((g) => g.lots.length), other = lots.filter((i) => SPACES[i].kind !== 'hood'); return other.length ? groups.concat({ name: 'Burgers and attractions', d: null, lots: other }) : groups; };
   function sideSheet(k) {
@@ -452,10 +462,10 @@ export function start(root, opts = {}) {
     if (s.phase === 'buy') {
       const i = s.at[YOU], p = priceOf(s, i), sp = SPACES[i], can = s.cash[YOU] >= p, after = { ...s, owner: s.owner.map((o, k) => (k === i ? YOU : o)) }, have = sp.kind === 'hood' ? inDistrict[sp.d].filter((x) => after.owner[x] === YOU).length : 0;
       const facts = [[`${usd(rentOf(after, i, 7))}`, sp.kind === 'draw' ? 'rent on a 7' : 'rent'], can ? [usd(s.cash[YOU] - p), 'cash left'] : [usd(p - s.cash[YOU]), 'short'], sp.kind === 'hood' ? [`${have} of ${inDistrict[sp.d].length}`, DISTRICTS[sp.d].name] : sp.kind === 'burger' ? [`${BURGERS.filter((x) => after.owner[x] === YOU).length} of 4`, 'stands'] : [`${DRAWS.filter((x) => after.owner[x] === YOU).length} of 2`, 'attractions']];
-      return { say: `${say ? say + ' ' : ''}${placeName(i)} is for sale${p !== sp.price ? `, at a ${p > sp.price ? 'boom' : 'crash'} price` : ''}.${can ? '' : ' You can’t afford it yet.'}`, mid: `<div class="facts three" style="--tone:${L.toneOf(sp)}">${facts.map(([a, b], k) => `<div class="${k === 1 && !can ? 'bad' : ''}"><b>${a}</b>${b}</div>`).join('')}</div>`, acts: btn('pass', 'Pass') + (can ? btn('buy', 'Buy for ' + usd(p), 'go') : lotsOf(s, YOU).length ? btn('places', isClassic(s) ? 'Raise the cash' : 'Sell something', 'go') : '') };
+      return { say: `${say ? say + ' ' : ''}${placeName(i)} is for sale${p !== sp.price ? `, at a ${p > sp.price ? 'boom' : 'crash'} price` : ''}.${can ? '' : ' You can’t afford it yet.'}`, mid: `<div class="facts three" style="--tone:${L.toneOf(sp)}">${facts.map(([a, b], k) => `<div class="${k === 1 && !can ? 'bad' : ''}"><b>${a}</b>${b}</div>`).join('')}</div>`, acts: btn('pass', 'Pass') + (can ? btn('buy', `Buy for ${usd(p)}${dotAhead(s, i) ? `<small>${dotAhead(s, i)}</small>` : ''}`, 'go') : lotsOf(s, YOU).length ? btn('places', isClassic(s) ? 'Raise the cash' : 'Sell something', 'go') : '') };
     }
     if (s.phase === 'owe') return { say: `${say ? say + ' ' : ''}You have ${usd(s.cash[YOU])}, so raise ${usd(s.owed.sum - s.cash[YOU])} more.`, acts: btn('places', isClassic(s) ? 'Sell or mortgage' : 'Choose what to sell', 'go') };
-    if (s.phase === 'talk') return { say: 'Beach day. Talk up a district and it gets two dots.', mid: `<div class="talk">${DISTRICTS.map((x, d) => `<button data-talk="${d}" ${s.mood[d] === 'steady' ? '' : 'disabled'}>${L.districtSvg(d)}<b>${x.name}</b><small>${s.mood[d] === 'steady' ? (s.heat[d] + 2 >= s.R.hot ? 'Starts a boom' : `${s.heat[d]} to ${s.heat[d] + 2} dots`) : s.mood[d] === 'boom' ? 'Booming' : 'Crashed'}</small></button>`).join('')}</div>`, acts: '' };
+    if (s.phase === 'talk') return { say: 'Beach day. Talk up a district and it gets two dots. Five start a boom.', mid: `<div class="talk">${DISTRICTS.map((x, d) => `<button data-talk="${d}" ${s.mood[d] === 'steady' ? '' : 'disabled'}>${L.districtSvg(d)}<b>${x.name}</b><small>${s.mood[d] === 'steady' ? (s.heat[d] + 2 >= s.R.hot ? 'Starts a boom' : `${s.heat[d]} to ${s.heat[d] + 2} dots`) : s.mood[d] === 'boom' ? 'Booming' : 'Crashed'}</small></button>`).join('')}</div>`, acts: '' };
     const hint = LOTS_READY() ? 'You can build.' : '';
     return { say: say || hint || 'Anything else before you end your turn?', acts: more + tr + (again() ? btn('end', 'Roll again', 'go') : btn('end', 'End turn', 'go')) };
   }
@@ -470,7 +480,7 @@ export function start(root, opts = {}) {
   }
   function drawBoard() {
     const label = (i) => { const sp = SPACES[i]; return sp.name + (sp.price ? ', ' + (shown.owner[i] === BANK ? 'for sale at ' + usd(priceOf(shown, i)) : (shown.owner[i] === YOU ? 'yours' : NAMES[shown.owner[i]] + '’s') + ', rent ' + usd(rentOf(shown, i, 7))) : ''); };
-    board.draw(shown, { marks, dice: scene && scene.kind !== 'held' ? null : dice, label });
+    board.draw(shown, { marks, dots, dice: scene && scene.kind !== 'held' ? null : dice, label });
     $('scene').className = 'scene' + (scene ? ' on ' + scene.kind : ''); if (scene) $('scene').innerHTML = `${scene.icon}<div><b>${scene.title}</b><p>${scene.text}</p></div>`;
   }
   let said = '';
@@ -498,7 +508,7 @@ export function start(root, opts = {}) {
   }
   function drawRules() {
     const mode = modeOf(), other = mode === 'boom' ? 'classic' : 'boom';
-    $('page').innerHTML = `<h2>How to play ${G.MODES[mode].name}</h2><p class="note">These are the rules of the match you’re in.</p>${listHtml(rulesFor(mode))}<h3>And ${G.MODES[other].name}</h3><p>${G.MODES[other].about}</p><button class="btn" data-do="choose">Choose a match</button>
+    $('page').innerHTML = `<h2>How to play ${G.MODES[mode].name}</h2><p class="note">These are the rules of the match you’re in.</p>${listHtml(rulesFor(mode))}${mode === 'boom' ? `<h3>How a boom works</h3>${boomStrip()}` : ''}<h3>And ${G.MODES[other].name}</h3><p>${G.MODES[other].about}</p><button class="btn" data-do="choose">Choose a match</button>
       <h3>A new match every day</h3><p>Everyone gets the same Boomtown match: the same two starting places, the same rivals and the same dice waiting. Monday’s rivals are easy and Sunday’s are tough.</p>
       <div class="row"><button class="btn" style="flex:1" data-do="sound">Sound is ${profile.sound ? 'on' : 'off'}</button></div>${store.works ? '' : '<p class="note">This browser isn’t saving, so your progress ends when you close the page.</p>'}`;
   }
@@ -549,7 +559,7 @@ export function start(root, opts = {}) {
     today: () => { openToday(); show('play'); }, result: finish, table: () => show('table'), choose: () => { closeDialogs(); drawChoose(); openDialog('choose'); }, start: startNew, resume: () => { openAside(); show('play'); }, close: () => { closeDialogs(); draw(); },
     again: () => { open(game.kind === 'day' ? daily(true) : free(game.n, game.mode, game.level)); show('play'); },
     name: () => { profile.name = pickName(); store.write('profile', profile); draw(); }, sound: () => { profile.sound = !profile.sound; store.write('profile', profile); draw(); sound.play('add'); },
-    begin: () => { store.write(G.ID + ':met', true); closeDialogs(); if (!opts.fast) frame(); },
+    begin: () => { store.write(G.ID + ':met2', true); closeDialogs(); if (!opts.fast) frame(); },
     share: (b) => { const text = shareText(); if (canShare) { win.navigator.share({ text }).catch(() => {}); return; } const say = (t) => { b.textContent = t; }; try { win.navigator.clipboard.writeText(text).then(() => say('Copied'), () => say('Couldn’t copy')); } catch { say('Couldn’t copy'); } },
   };
   const VERBS = { build: 'Built', sell: 'Sold', pawn: 'Mortgaged', lift: 'Paid off', raze: 'Sold a building in' };
@@ -593,8 +603,8 @@ export function start(root, opts = {}) {
   // Closed during the last moments of a match: it still counts.
   if (s.over && !game.counted) finish(); else draw();
   if (!opts.fast) frame();
-  if (!store.read(G.ID + ':met', false)) {
-    $('how').innerHTML = `<div class="pop"><h2>Own California</h2>${listHtml(firstRules(modeOf()))}<p class="note">This is today’s Boomtown match. For Classic, tap the line under the name. The question mark has every rule.</p><button class="btn go" data-do="begin">Start playing</button></div>`;
+  if (!store.read(G.ID + ':met2', false)) {
+    $('how').innerHTML = `<div class="pop"><h2>Own California</h2>${listHtml(firstRules(modeOf()).slice(0, 2))}${modeOf() === 'boom' ? `<h3>Dots under a district lead to a boom</h3>${boomStrip()}` : ''}${listHtml(firstRules(modeOf()).slice(-1))}<p class="note">This is today’s Boomtown match. For Classic, tap the line under the name. The question mark has every rule.</p><button class="btn go" data-do="begin">Start playing</button></div>`;
     openDialog('how');
   }
   return { stop, get state() { return s; }, get game() { return game; }, get busy() { return busy; }, get rolled() { return rolled; }, DO, show, store, answer };
