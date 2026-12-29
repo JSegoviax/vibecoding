@@ -25,6 +25,21 @@ const RESPONSES: Record<TradeDecisionCode, Record<AIPersona, string>> = {
     aggressor: "I'm not handing you the win. Get lost.",
     joker: 'And let you win? Hah! Nice try.',
   },
+  REJECT_TOO_LITTLE: {
+    merchant: "That's too little for what you're asking.",
+    aggressor: 'You want all that for so little? No.',
+    joker: "Is that all? I've had better offers from the robber.",
+  },
+  REJECT_NO_USE: {
+    merchant: "Thanks, but those cards wouldn't help me.",
+    aggressor: "I've got no use for that.",
+    joker: 'What would I do with those? Juggle them?',
+  },
+  REJECT_HELPS_YOU: {
+    merchant: 'That finishes a building for you. Add something and we can talk.',
+    aggressor: "You need that to build. It'll cost you more.",
+    joker: 'Ooh, you really want to build. Sweeten it a little!',
+  },
   REJECT_NO_MATCH: {
     merchant: "I wish I could, but I don't have what you want.",
     aggressor: "I don't have that.",

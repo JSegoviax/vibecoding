@@ -18,8 +18,10 @@ import {
   getFirstPlayerIndex,
   applyRollOrderRoll,
 } from '../game/state'
-import { runAISetup, runAITurn, runAITrade, runAIRobberMove, runAISelectPlayerToRob, runAIDrawOmen, runAIPlayOmen, evaluateTradeOffer } from '../game/ai'
-import { getTradeChatMessage } from '../game/tradeLogFlavor'
+import { runAISetup, runAITurn, runAITrade, runAIRobberMove, runAISelectPlayerToRob, runAIDrawOmen, runAIPlayOmen } from '../game/ai'
+import { tradeWithBank } from '../game/bank'
+import { closeOffer, describeTrade, finishOffer, getOpenOffer, makeOffer, offerAnswers } from '../game/tableOffer'
+import type { Bundle } from '../game/trade'
 import {
   canPlaceSettlement,
   canPlaceRoad,
@@ -108,13 +110,8 @@ export function SettlersGamePage() {
   const [tradeFormOpen, setTradeFormOpen] = useState(false)
   const [tradeGive, setTradeGive] = useState<'wood' | 'brick' | 'sheep' | 'wheat' | 'ore'>('wood')
   const [tradeGet, setTradeGet] = useState<'wood' | 'brick' | 'sheep' | 'wheat' | 'ore'>('brick')
-  const [tableTradeState, setTableTradeState] = useState<'idle' | 'considering' | 'resolved'>('idle')
-  const [tableTradeResolution, setTableTradeResolution] = useState<{
-    acceptedAIs: PlayerId[]
-    rejected: { playerId: PlayerId; message: string }[]
-    give: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore'
-    get: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore'
-  } | null>(null)
+  /** The computer players are thinking about an offer */
+  const [considering, setConsidering] = useState(false)
   const [robberMode, setRobberMode] = useState<{ moving: boolean; newHexId: string | null; playersToRob: Set<number> }>({ moving: false, newHexId: null, playersToRob: new Set() })
   const [omenRobberMode, setOmenRobberMode] = useState<{ cardId: string; step: 'hex' | 'player'; hexId?: string; playersOnHex?: Set<number> } | null>(null)
   const [diceRolling, setDiceRolling] = useState<{ dice1: number; dice2: number } | null>(null)
@@ -124,6 +121,10 @@ export function SettlersGamePage() {
   const aiNextRoadEdge = useRef<string | null>(null)
   const aiBuildTarget = useRef<{ type: string; vertexId?: string; edgeId?: string } | null>(null)
   const gameWonTrackedRef = useRef(false)
+  const gameRef = useRef(game)
+  gameRef.current = game
+  const considerTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(considerTimerRef.current), [])
 
   // Calculate number of human players (in 2-player mode, only player 1 is human)
   const numHumanPlayers = numPlayers === 2 ? 1 : numPlayers
@@ -306,30 +307,11 @@ export function SettlersGamePage() {
         return
       }
       const trade = runAITrade(game, aiPlayerId)
-      if (trade) {
+      if (trade && tradeWithBank(game, aiPlayerId, trade.give, trade.get)) {
+        // From the newest game: a message may have been closed since this was planned
         setGame(g => {
-          if (!g) return g
-          const idx = g.currentPlayerIndex
-          const p = g.players[idx]
-          if (!p || (p.resources[trade.give] ?? 0) < 4) return g
-          const baseRate = getTradeRate(g, aiPlayerId, trade.give)
-          const { rate: tradeRate, stateAfterTrade } = isOmensEnabled(g)
-            ? getEffectiveTradeRate(g, aiPlayerId, trade.give, baseRate)
-            : { rate: baseRate, stateAfterTrade: undefined }
-          if ((p.resources[trade.give] ?? 0) < tradeRate) return g
-          let next: GameState = {
-            ...g,
-            players: g.players.map((pl, i) => {
-              if (i !== idx) return pl
-              const res = { ...pl.resources }
-              res[trade.give] = Math.max(0, (res[trade.give] ?? 0) - tradeRate)
-              res[trade.get] = (res[trade.get] ?? 0) + 1
-              return { ...pl, resources: res }
-            }),
-          }
-          if (stateAfterTrade) next = { ...stateAfterTrade, players: next.players }
-          const playerName = next.players[aiPlayerId - 1]?.name ?? 'Player 2'
-          return appendGameLog(next, { type: 'resources', message: `${playerName}: ${trade.reason}` })
+          const traded = g && tradeWithBank(g, aiPlayerId, trade.give, trade.get)
+          return traded ? appendGameLog(traded, { type: 'resources', message: `${traded.players[aiPlayerId - 1]?.name ?? 'Player 2'}: ${trade.reason}` }) : g
         })
         return
       }
@@ -363,6 +345,7 @@ export function SettlersGamePage() {
       (game.lastOmenBuffPlayed && game.lastOmenBuffPlayed.playerId === 1) ||
       (game.lastPantryNegation && game.lastPantryNegation.playerId === 1) ||
       game.lastRobbery ||
+      game.lastTrade ||
       !!errorMessage
     if (!hasToast) return
     const t = setTimeout(() => {
@@ -374,12 +357,13 @@ export function SettlersGamePage() {
         if (g.lastOmenBuffPlayed && g.lastOmenBuffPlayed.playerId === 1) { next.lastOmenBuffPlayed = null; changed = true }
         if (g.lastPantryNegation && g.lastPantryNegation.playerId === 1) { next.lastPantryNegation = null; changed = true }
         if (g.lastRobbery) { next.lastRobbery = null; changed = true }
+        if (g.lastTrade) { next.lastTrade = null; changed = true }
         return changed ? next : g
       })
       setErrorMessage(null)
     }, toastAutoDismissMs)
     return () => clearTimeout(t)
-  }, [game?.lastOmenDebuffDrawn, game?.lastOmenBuffPlayed, game?.lastPantryNegation, game?.lastRobbery, errorMessage])
+  }, [game?.lastOmenDebuffDrawn, game?.lastOmenBuffPlayed, game?.lastPantryNegation, game?.lastRobbery, game?.lastTrade, errorMessage])
 
   useEffect(() => {
     if (!buildMode || !aiBuildTarget.current || !game) return
@@ -1073,6 +1057,7 @@ export function SettlersGamePage() {
           lastDice: null,
           lastResourceFlash: null,
           lastResourceHexIds: null,
+          tableOffer: null,
         }
         nextState = resetPlayerOmensFlagsForNewTurn(nextState, nextIndex)
         return nextState
@@ -1082,6 +1067,8 @@ export function SettlersGamePage() {
     })
     setBuildMode(null)
     setTradeFormOpen(false)
+    clearTimeout(considerTimerRef.current)
+    setConsidering(false)
     setRobberMode({ moving: false, newHexId: null, playersToRob: new Set() })
     setOmenRobberMode(null)
   }
@@ -1125,136 +1112,32 @@ export function SettlersGamePage() {
     })
   }
 
-  const handleOfferToTable = (give: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore', get: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore') => {
-    if (!game || tableTradeState === 'considering') return
-    if (give === get) {
-      setErrorMessage('Give and Get must be different resources.')
-      return
-    }
-    const human = game.players[0]
-    if (!human || (human.resources[give] || 0) < 1) {
-      setErrorMessage(`You need at least 1 ${give} to offer.`)
-      return
-    }
-    const aiOpponents = game.players.filter(p => p.id !== 1) as { id: PlayerId }[]
-    if (aiOpponents.length === 0) return
+  // The offer itself is part of the game; the computer players take a moment to answer it
+  const openOffer = getOpenOffer(game)
 
-    setTableTradeState('considering')
-    setTableTradeResolution(null)
+  const handleOffer = (give: Bundle, get: Bundle) => {
     setErrorMessage(null)
-
-    const delayMs = 800 + Math.floor(Math.random() * 700)
-    setTimeout(() => {
-      const persona = game.aiPersona ?? 'merchant'
-      const acceptedAIs: PlayerId[] = []
-      const rejected: { playerId: PlayerId; message: string }[] = []
-
-      for (const ai of aiOpponents) {
-        const aiId = ai.id as PlayerId
-        const decision = evaluateTradeOffer(game, aiId, 1 as PlayerId, give, 1, get, 1)
-        const { speaker, message } = decision.code
-          ? getTradeChatMessage(decision.code, persona, decision.resource)
-          : { speaker: ai.id === 2 ? 'Player 2' : `Player ${ai.id}`, message: decision.reason }
-
-        if (decision.accepted) {
-          acceptedAIs.push(aiId)
-        } else {
-          const logMessage = decision.code === 'REJECT_NO_MATCH' ? 'No thanks.' : message
-          rejected.push({ playerId: aiId, message: logMessage })
-        }
-      }
-
-      setGame(g => {
-        if (!g) return g
-        let next = g
-        for (const r of rejected) {
-          const p = g.players[r.playerId - 1]
-          next = appendGameLog(next, { type: 'chat', message: r.message, speaker: p?.name ?? `Player ${r.playerId}` })
-        }
-        return next
-      })
-
-      if (acceptedAIs.length === 0) {
-        setTableTradeState('idle')
-        setTableTradeResolution(null)
-        setTradeFormOpen(false)
-        return
-      }
-
-      if (acceptedAIs.length === 1) {
-        const targetId = acceptedAIs[0]
-        const targetPlayer = game.players[targetId - 1]
-        const { message } = getTradeChatMessage('ACCEPT_TRADE', persona)
-        const speaker = targetPlayer?.name ?? `Player ${targetId}`
-
-        setGame(g => {
-          if (!g) return g
-          let next = appendGameLog(g, { type: 'chat', message, speaker })
-          next = {
-            ...next,
-            players: next.players.map((pl) => {
-              if (pl.id === 1) {
-                const res = { ...pl.resources }
-                res[give] = Math.max(0, (res[give] || 0) - 1)
-                res[get] = (res[get] || 0) + 1
-                return { ...pl, resources: res }
-              }
-              if (pl.id === targetId) {
-                const res = { ...pl.resources }
-                res[get] = Math.max(0, (res[get] || 0) - 1)
-                res[give] = (res[give] || 0) + 1
-                return { ...pl, resources: res }
-              }
-              return pl
-            }),
-          }
-          return next
-        })
-        setTableTradeState('idle')
-        setTableTradeResolution(null)
-        setTradeFormOpen(false)
-        return
-      }
-
-      setTableTradeState('resolved')
-      setTableTradeResolution({ acceptedAIs, rejected, give, get })
-    }, delayMs)
+    setConsidering(true)
+    clearTimeout(considerTimerRef.current)
+    considerTimerRef.current = setTimeout(() => {
+      setConsidering(false)
+      const current = gameRef.current
+      const others = current?.players.map(p => p.id).filter(id => id !== 1) ?? []
+      const offered = current && makeOffer(current, 1, give, get, others)
+      if (!offered?.tableOffer) return
+      const takers = others.filter(id => offered.tableOffer?.answers[id]?.yes)
+      // Only one taker: nothing to pick
+      const done = takers.length === 1 ? finishOffer(offered, offered.tableOffer.id, takers[0]) : null
+      setGame(done ?? offered)
+      if (done) setTradeFormOpen(false)
+    }, 800 + Math.floor(Math.random() * 700))
   }
 
-  const handleFinalizeTableTrade = (targetAiPlayerId: number) => {
-    if (!game || !tableTradeResolution || !tableTradeResolution.acceptedAIs.includes(targetAiPlayerId as PlayerId)) return
-    const { give, get } = tableTradeResolution
-    const targetPlayer = game.players[targetAiPlayerId - 1]
-    const persona = game.aiPersona ?? 'merchant'
-    const { message } = getTradeChatMessage('ACCEPT_TRADE', persona)
-    const speaker = targetPlayer?.name ?? `Player ${targetAiPlayerId}`
-
-    setGame(g => {
-      if (!g) return g
-      let next = appendGameLog(g, { type: 'chat', message, speaker })
-      next = {
-        ...next,
-        players: next.players.map((pl) => {
-          if (pl.id === 1) {
-            const res = { ...pl.resources }
-            res[give] = Math.max(0, (res[give] || 0) - 1)
-            res[get] = (res[get] || 0) + 1
-            return { ...pl, resources: res }
-          }
-          if (pl.id === targetAiPlayerId) {
-            const res = { ...pl.resources }
-            res[get] = Math.max(0, (res[get] || 0) - 1)
-            res[give] = (res[give] || 0) + 1
-            return { ...pl, resources: res }
-          }
-          return pl
-        }),
-      }
-      return next
-    })
-    setTableTradeState('idle')
-    setTableTradeResolution(null)
-    setTradeFormOpen(false)
+  const handleTradeWith = (partner: PlayerId) => {
+    const next = openOffer && finishOffer(game, openOffer.id, partner)
+    setErrorMessage(next ? null : 'That trade is no longer possible.')
+    setGame(next || closeOffer(game))
+    if (next) setTradeFormOpen(false)
   }
 
   const isPlaying = game.phase === 'playing' && !actualWinner
@@ -1290,6 +1173,8 @@ export function SettlersGamePage() {
       })()
     : (game.lastPantryNegation && game.lastPantryNegation.playerId === 1)
     ? { text: `Well-Stocked Pantry negated ${getOmenCardName(game.lastPantryNegation.negatedCardId)} — no resources lost.`, style: { background: 'rgba(220, 252, 231, 1)', border: '1px solid rgba(22, 163, 74, 0.6)', color: '#14532d' }, onDismiss: () => setGame(g => g ? { ...g, lastPantryNegation: null } : g) }
+    : game.lastTrade && !errorMessage
+    ? { text: describeTrade(game, game.lastTrade, 1), style: { background: 'rgba(220, 252, 231, 1)', border: '1px solid rgba(22, 163, 74, 0.6)', color: '#14532d' }, onDismiss: () => setGame(g => g ? { ...g, lastTrade: null } : g) }
     : (game.lastRobbery || errorMessage)
     ? (() => {
         const r = game.lastRobbery
@@ -1461,8 +1346,7 @@ export function SettlersGamePage() {
                 setGame(createInitialState(2))
                 setBuildMode(null)
                 setTradeFormOpen(false)
-                setTableTradeState('idle')
-                setTableTradeResolution(null)
+                setConsidering(false)
               }}
               style={{ 
                 padding: '10px 20px', 
@@ -1531,8 +1415,8 @@ export function SettlersGamePage() {
             onSetTradeFormOpen={(open) => {
               setTradeFormOpen(open)
               if (!open) {
-                setTableTradeState('idle')
-                setTableTradeResolution(null)
+                clearTimeout(considerTimerRef.current)
+                setConsidering(false)
               }
             }}
             tradeGive={tradeGive}
@@ -1541,10 +1425,19 @@ export function SettlersGamePage() {
             onSetTradeGet={setTradeGet}
             onTrade={handleTrade}
             onSetErrorMessage={setErrorMessage}
-            onOfferToTable={isPlaying && !isAITurn && game.players.length >= 2 ? handleOfferToTable : undefined}
-            tableTradeState={tableTradeState}
-            tableTradeResolution={tableTradeResolution}
-            onFinalizeTableTrade={handleFinalizeTableTrade}
+            tableTrade={
+              isPlaying && !isAITurn
+                ? {
+                    offer: openOffer,
+                    answers: openOffer ? offerAnswers(game, openOffer) : [],
+                    considering,
+                    blocked: inRobberFlow ? 'Move the robber first.' : null,
+                    onOffer: handleOffer,
+                    onTradeWith: handleTradeWith,
+                    onTakeBack: () => setGame(closeOffer(game)),
+                  }
+                : undefined
+            }
             canAfford={
               isOmensEnabled(game)
                 ? (p, s) => canAffordWithCost(p, getEffectiveBuildCost(game, actualPlayerId as PlayerId, s))

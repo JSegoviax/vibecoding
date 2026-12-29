@@ -584,3 +584,312 @@ body.mode-select-view .game-guide-btn {
 .resource-chip-flash {
   animation: resource-flash 0.6s ease-out;
 }
+
+/* Omenstead: trades between players. Every size here has to beat the general sidebar button rules above. */
+.trade-market {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #D9BDA5;
+  color: #2A1A0A;
+}
+
+.trade-market p,
+.trade-offer-card p {
+  margin: 0 0 8px;
+}
+
+.trade-title {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.trade-note {
+  color: #5C5348;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.trade-summary {
+  color: #2A1A0A;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* On a computer the panel is narrow: the resource on one line, Give and Get side by side under it */
+.trade-heads,
+.trade-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 8px;
+}
+
+.trade-heads {
+  margin-bottom: 2px;
+  color: #2A1A0A;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.trade-row {
+  margin-bottom: 8px;
+}
+
+.trade-name {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 3px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.trade-name img {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+.trade-have {
+  color: #5C5348;
+  font-weight: 400;
+}
+
+.trade-stepper {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  background: #FFFBF0;
+  border: 1px solid #D9BDA5;
+  border-radius: 8px;
+}
+
+.trade-stepper span {
+  flex: 1;
+  min-width: 16px;
+  color: #5C5348;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.game-sidebar .trade-stepper button {
+  width: 30px;
+  min-width: 30px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 !important;
+  background: transparent;
+  border: none;
+  color: #2A1A0A;
+  cursor: pointer;
+  font-size: 18px !important;
+  font-weight: 700;
+  line-height: 1;
+  touch-action: manipulation;
+}
+
+.game-sidebar .trade-stepper button:hover:not(:disabled) {
+  background: rgba(42, 26, 10, 0.08);
+}
+
+.game-sidebar .trade-stepper button:disabled {
+  color: #B9AC9C;
+  cursor: not-allowed;
+}
+
+.trade-stepper--give.trade-stepper--on {
+  background: #F3DDCF;
+  border-color: #A86A45;
+}
+
+.trade-stepper--get.trade-stepper--on {
+  background: #DCE7F5;
+  border-color: #4A7AB8;
+}
+
+.trade-stepper--on span {
+  color: #2A1A0A;
+  font-weight: 700;
+}
+
+.trade-btn {
+  padding: 8px 16px;
+  background: #E8E0D5;
+  border: 1px solid #D9BDA5;
+  border-radius: 8px;
+  color: #2A1A0A;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.trade-btn--main {
+  background: #4A7AB8;
+  border-color: #4A7AB8;
+  color: #fff;
+}
+
+.trade-btn:disabled {
+  background: #E8E0D5;
+  border-color: #D9BDA5;
+  color: #5C5348;
+  cursor: not-allowed;
+}
+
+.trade-answers {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.trade-answers li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.trade-answer-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.trade-mark {
+  color: #5C5348;
+  font-weight: 700;
+}
+
+.trade-mark--yes {
+  color: #15803D;
+}
+
+.trade-mark--no {
+  color: #B91C1C;
+}
+
+.trade-answers .trade-btn {
+  padding: 6px 12px;
+}
+
+/* The question to everyone else in an online game stays in reach of a thumb, wherever the page is scrolled */
+.trade-offer-card {
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 1000;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 24px));
+  padding: 14px 16px;
+  background: #FFFBF0;
+  border: 2px solid #4A7AB8;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(42, 26, 10, 0.3);
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.trade-offer-card .trade-summary {
+  font-size: 15px;
+}
+
+.trade-offer-card p:last-child {
+  margin-bottom: 0;
+}
+
+.trade-offer-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.trade-offer-buttons .trade-btn {
+  flex: 1;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+/* On a phone the panel is wide enough for one line each: give, the resource, get */
+@media (max-width: 768px) {
+  .trade-heads {
+    grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr);
+  }
+
+  .trade-heads span:last-child {
+    grid-column: 3;
+  }
+
+  .trade-row {
+    grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr);
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  .trade-name {
+    grid-column: 2;
+    grid-row: 1;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 3px;
+    margin: 0;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  .trade-stepper--give {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .trade-stepper--get {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .game-sidebar .trade-stepper button {
+    width: 40px;
+    min-width: 36px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .trade-stepper span {
+    font-size: 16px;
+  }
+
+  .trade-heads,
+  .trade-row {
+    column-gap: 4px;
+  }
+}
+
+/* The narrowest phones go back to two lines, so the buttons stay wide enough */
+@media (max-width: 359px) {
+  .trade-heads,
+  .trade-row {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 8px;
+  }
+
+  .trade-heads span:last-child {
+    grid-column: 2;
+  }
+
+  .trade-name {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    margin-bottom: 3px;
+  }
+
+  .trade-stepper--give,
+  .trade-stepper--get {
+    grid-row: 2;
+  }
+
+  .trade-stepper--get {
+    grid-column: 2;
+  }
+}

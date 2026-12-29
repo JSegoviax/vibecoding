@@ -62,11 +62,7 @@ All of this is **pure**: takes `GameState` (and sometimes player id / vertex id)
     - **Robber (7):** `runAIRobberMove`, `runAISelectPlayerToRob`.  
     - **Bank trade:** **`runAITrade(state, aiPlayerId)`** – Returns `{ give, get, reason } | null`. Reason is explainable (e.g. “Trading with the bank to get Ore for a city.”). Used by the page to apply the trade and show the AI reasoning modal.  
     - **Build:** **`runAITurn`** – Returns an action: `end` or place road/settlement/city (with vertex/edge ids). Prefers city → settlement → road; scores by dice weight and diversity.
-  - **Player-trade evaluation:** **`evaluateTradeOffer(state, aiPlayerId, offeringPlayerId, give, giveAmount, want, wantAmount)`** – Returns **`TradeDecision`** `{ accepted, reason }`.  
-    - Implements **anti-kingmaking** (reject if offerer VP ≥ 8), **affordability** (AI must have enough of `want`), and **needs-based utility** (AI goal from hand; scoring for giving/receiving resources).  
-    - Used when the human offers a 1:1 trade to the AI; the **reason** is shown in the AI trade response modal.
-
-AI does not run in a worker; it runs on the main thread when the page triggers it (e.g. after a short delay in a `useEffect` or after the human’s turn ends).
+  - **Player-trade evaluation:** **`evaluateTradeOffer(state, aiPlayerId, offeringPlayerId, give, want)`** – takes the whole bundle on each side and returns `{ accepted, code, resource? }`; `tradeLogFlavor.ts` turns the code into words.
 
 ---
 
@@ -76,17 +72,7 @@ AI does not run in a worker; it runs on the main thread when the page triggers i
   - User opens trade panel (Trade 4:1 button), selects “give X / get 1”, clicks Confirm.  
   - **SettlersGamePage** `handleTrade(give, get)` uses `getTradeRate` (and Omens-adjusted rate if applicable), deducts resources, adds the received resource, updates state.
 
-- **Offer to AI (1:1):**  
-  - “Trade with Player 2” is only rendered when **`onOfferToAI`** is defined (2p single-player, human’s turn).  
-  - Click opens the same trade panel; user sets “Give 1” / “Get 1” and clicks “Offer”.  
-  - **SettlersGamePage** **`handleOfferToAI(give, get)`**:  
-    1. Validates human has ≥ 1 of `give`.  
-    2. Sets **`aiTradeConsidering`** true (UI shows “Player 2 is considering…”).  
-    3. After **800–1200 ms** `setTimeout`, calls **`evaluateTradeOffer(game, 2, 1, give, 1, get, 1)`**.  
-    4. If **accepted:** applies 1:1 swap between player 0 and 1, closes panel, sets **`aiTradeResponse`** `{ accepted: true, reason }`.  
-    5. If **rejected:** sets **`aiTradeResponse`** `{ accepted: false, reason }`.  
-    6. Sets **`aiTradeConsidering`** false.  
-  - **AI trade response modal** (in SettlersGamePage): when **`aiTradeResponse`** is non-null, a modal shows “Player 2” and the **reason**; “Got it” or backdrop clears it. The same modal is used when the **AI** performs a **bank trade**: after applying the trade, the page sets `aiTradeResponse` from **`runAITrade`**’s **reason**.
+- **Offers to other players (solo and online):** any mix of cards for any mix, see section 7.2 of [GAME_FEATURES_AND_LOGIC_FOR_AI.md](GAME_FEATURES_AND_LOGIC_FOR_AI.md). State: `game.tableOffer`. Rules: `game/trade.ts`, `game/tableOffer.ts`, `evaluateTradeOffer` in `game/ai.ts`. UI: `components/TradeMarket.tsx`.
 
 ---
 
@@ -111,13 +97,13 @@ AI does not run in a worker; it runs on the main thread when the page triggers i
 ## 9. UI components and data flow
 
 - **SettlersGamePage** (single-player):  
-  - **State:** `game`, `tradeFormOpen`, `tradeGive`/`tradeGet`, `aiTradeConsidering`, **`aiTradeResponse`** (for modal), `robberMode`, `buildMode`, `errorMessage`, etc.  
+  - **State:** `game`, `tradeFormOpen`, `tradeGive`/`tradeGet` (bank), `considering`, `robberMode`, `buildMode`, `errorMessage`, etc.  
   - **Derived:** `placeableVertices`, `placeableEdges`, `highlightedVertices`, `highlightedEdges` from `getPlaceableVertices` / `getPlaceableRoads` / etc., and from `buildMode` for build highlights.  
-  - **Handlers:** `handleSelectVertex`, `handleSelectEdge`, `handleTrade`, **`handleOfferToAI`**, `handleRoll`, `handleEndTurn`, robber and build mode setters.  
-  - **PlayerResources** receives `players`, `activePlayerIndex`, `phase`, trade props, **`onOfferToAI`** (only when 2p and human’s turn), **`aiTradeConsidering`**, build affordances, Omens props, etc.  
-  - Renders **ZoomableBoard** → **HexBoard** with the above state and handlers; **PlayerResources** and **VictoryPointTracker** in the sidebar; and the **AI trade response modal** when `aiTradeResponse != null`.
+  - **Handlers:** `handleSelectVertex`, `handleSelectEdge`, `handleTrade`, `handleOffer`, `handleTradeWith`, `handleRoll`, `handleEndTurn`, robber and build mode setters.  
+  - **PlayerResources** receives `players`, `activePlayerIndex`, `phase`, trade props, **`tableTrade`** (on the viewer’s turn), build affordances, Omens props, etc.  
+  - Renders **ZoomableBoard** → **HexBoard** with the above state and handlers; **PlayerResources** and **VictoryPointTracker** in the sidebar.
 
-- **PlayerResources** – Per-player cards: resources, build buttons, “Trade (4:1)”, **“Trade with Player 2”** (when `onOfferToAI` is defined), and the trade panel. When the panel is open and 2p, “Offer to Player 2 (1:1)” is at the top; bank trade below. Disabled states and “Player 2 is considering…” come from **`aiTradeConsidering`** and resource checks.
+- **PlayerResources** – Per-player cards: resources, build buttons and the trade panel. With the `tableTrade` prop the panel starts with the Trade Market (**TradeMarket**); the bank trade is below it.
 
 ---
 

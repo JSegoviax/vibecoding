@@ -121,14 +121,13 @@ This document lists all implemented game features and logic in a structured form
 - **Specific resource harbor:** 2:1 for that resource.
 - **Rule:** Best rate applies if the player has a structure on a harbor vertex; trade is with the “bank,” not player-to-player.
 
-### 7.2 Player-to-player trading (human ↔ AI, 2-player only)
-- **Implemented for single-player 2p:** Human can offer a **1:1** trade to the AI (Player 2). The AI evaluates the offer and accepts or declines.
-- **AI evaluation (`evaluateTradeOffer` in `ai.ts`):**
-  - **Anti-kingmaking:** If the offering player (human) has **≥ 8 VP**, the AI always rejects: “You’re too close to winning. I’m not helping you.”
-  - **Affordability:** If the AI doesn’t have enough of the requested resource, reject: “I don’t have enough [resource] to make that trade.”
-  - **Needs-based utility:** The AI has a current goal (road, settlement, or city) derived from its hand. It scores the trade: giving away a resource it needs for that goal hurts utility; receiving a resource it needs helps. If net utility &gt; 0, accept (“Deal. That helps me out.”); otherwise reject with an explainable reason (e.g. “I’m saving my Ore for a city.”).
-- **UX:** When the human clicks “Trade with Player 2” and submits an offer (give 1 / get 1), the UI shows “Player 2 is considering…” for **800–1200 ms** (artificial delay), then a **modal** shows the AI’s response (accept or reject reason). The same modal is used when the **AI** performs a **bank trade**: it shows the AI’s reasoning (e.g. “Trading with the bank to get Ore for a city.”).
-- **Scope:** Only 2-player single-player; no human–human or 3/4p player-to-player offer flow yet.
+### 7.2 Trades between players (solo and online)
+- **Offer:** After rolling, the player whose turn it is offers any mix of cards for any other mix (`TradeMarket.tsx`). Both sides give at least one card, and no resource is on both sides. The offer is `tableOffer` in the game state (`tableOffer.ts`), so online players see it through the saved game.
+- **Answers:** Computer players answer at once (`evaluateTradeOffer` in `ai.ts`); people answer on a card at the bottom of the screen. The offering player picks who to trade with. In solo games a single yes trades straight away.
+- **How the computer decides:** It values its whole hand before and after (progress toward a settlement, city or road, completed sets, spare cards, how often a resource comes in) and accepts only when it comes out ahead. It gives at most 2 cards per card it gets, wants clearly more when the trade finishes a settlement or city for the other player, and refuses anyone with 8 or more points. Because every yes makes its hand worth more, a chain of offers can't drain it.
+- **Cards:** `swapBundles` (`trade.ts`) moves cards only when both sides still hold them.
+- **Online saving:** An answer and a move can be saved at the same moment. `gameSync` then redoes the later one on the newer game (`again`), see `keepMoveAfterAnswers` and `repeatAnswer`.
+- **End:** The offer is gone when it is taken up or back, when its cards are spent, or when the turn ends.
 
 ---
 
@@ -156,7 +155,7 @@ This document lists all implemented game features and logic in a structured form
 - **Only in 2-player mode:** Player 1 is human, Player 2 is AI.
 - **Setup:** AI picks highest-scored vertex (dice weight + resource diversity), then random valid road from that vertex.
 - **Turn order:** Roll (human) → human actions; then AI turn: roll → if 7, move robber (prefer hexes with opponent structures, block high numbers) and choose player to rob (prefer more resources) → trade if needed (prefer better harbor rate) → build: prefer city, then settlement, then road; score by dice weight and diversity.
-- **No negotiation:** AI does not propose or accept player-to-player trades.
+- **No proposals:** The computer answers offers (7.2) but never makes one.
 
 ---
 
@@ -206,7 +205,6 @@ This document lists all implemented game features and logic in a structured form
 
 ## 14. WHAT IS NOT IMPLEMENTED (IDEAS FOR NEW MECHANICS)
 
-- **Player-to-player trading:** Human↔AI 1:1 offers are implemented (2p only). Human–human or 3/4p multi-way offers are not.
 - Development cards (e.g. Knight, VP, Road Building, Year of Plenty, Monopoly).
 - Largest army (knight count).
 - Themed “Oregon” flavor (e.g. events, tiles, or cards unique to Oregon).

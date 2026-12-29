@@ -370,29 +370,15 @@ function findLongestPathFromEdge(
 
 /** Update longest road and adjust victory points accordingly */
 /**
- * Checks if a player has a settlement or city on a harbor vertex.
- * Returns the harbor type if found, or null.
+ * The best harbor a player can use for a resource: its own 2:1 harbor first, then any 3:1 harbor.
+ * The player needs a settlement or city on one of the harbor's two spots. Null when there is none.
  */
 export function getPlayerHarborType(state: GameState, playerId: PlayerId, giveResource: Terrain): HarborType | null {
-  for (const harbor of state.harbors) {
-    // Check if player has a structure on either vertex of this harbor
-    const hasStructure = harbor.vertexIds.some(vertexId => {
-      const vertex = state.vertices[vertexId]
-      return vertex?.structure?.player === playerId
-    })
-    
-    if (hasStructure) {
-      // If it's a specific resource harbor and matches what we're giving, return 2:1 rate
-      if (harbor.type === giveResource) {
-        return harbor.type // 2:1 for this specific resource
-      }
-      // If it's a generic harbor, return generic (3:1)
-      if (harbor.type === 'generic') {
-        return 'generic'
-      }
-    }
-  }
-  return null
+  const mine = state.harbors.filter(harbor =>
+    harbor.vertexIds.some(vertexId => state.vertices[vertexId]?.structure?.player === playerId)
+  )
+  if (mine.some(harbor => harbor.type === giveResource)) return giveResource
+  return mine.some(harbor => harbor.type === 'generic') ? 'generic' : null
 }
 
 /**

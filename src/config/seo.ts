@@ -153,7 +153,7 @@ export const PAGES: PageSeo[] = [
     title: 'How to Play Omenstead: Rules, Costs and Omen Cards',
     description:
       'The full rules for Omenstead: setup, turns, building costs, trading, harbors, the robber, victory points, and what every Omen card does.',
-    lastmod: '2026-12-26',
+    lastmod: '2026-12-29',
   },
   {
     path: '/faq',

@@ -198,6 +198,9 @@ export function GameGuide({ variant = 'floating' }: GameGuideProps) {
                 <p style={{ margin: 0, lineHeight: 1.6, color: 'var(--ink)', opacity: 0.9 }}>
                   You can trade resources with the bank. The default rate is <strong>4:1</strong> — give 4 of one resource type to receive 1 of another. Harbors give you better rates (see below).
                 </p>
+                <p style={{ margin: '8px 0 0', lineHeight: 1.6, color: 'var(--ink)', opacity: 0.9 }}>
+                  You can also trade with the <strong>other players</strong> on your turn. Pick how many of each resource you give and get, then offer it to the table. Everyone answers, and you pick who to trade with. Computer players say yes when the whole trade leaves them better off, and never give more than 2 cards for each one they get.
+                </p>
               </section>
 
               <section>

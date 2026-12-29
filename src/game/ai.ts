@@ -1,4 +1,6 @@
 import type { GameState, Terrain, PlayerId } from './types'
+import { RESOURCES, bundleSize, holdsBundle, isFairShape } from './trade'
+import type { Bundle, Resource } from './trade'
 import {
   getPlaceableVertices,
   getPlaceableRoadsForVertex,
@@ -10,8 +12,8 @@ import {
   getMissingResourcesWithCost,
   getBuildCost,
   getPlayersOnHex,
-  getTradeRate,
 } from './logic'
+import { getBankRate } from './bank'
 import {
   isOmensEnabled,
   canDrawOmenCard,
@@ -123,19 +125,15 @@ export function runAITrade(state: GameState, aiPlayerId: PlayerId = DEFAULT_AI_P
       : getBuildCost(struct)
     const missing = getMissingResourcesWithCost(player, cost)
     for (const m of missing) {
-      // Check all resource types, using harbor rates if available
-      const giveOptions = RESOURCE_TYPES.filter(t => {
-        if (t === m.terrain) return false
-        const tradeRate = getTradeRate(state, aiPlayerId, t)
-        return (player.resources[t] || 0) >= tradeRate
+      const options = RESOURCE_TYPES.map(give => ({ give, rate: getBankRate(state, aiPlayerId, give) })).filter(({ give, rate }) => {
+        const have = player.resources[give] || 0
+        if (give === m.terrain || have < rate) return false
+        // With a harbor, only trade away cards this building doesn't need
+        return have >= 4 || have - rate >= (cost[give] ?? 0)
       })
-      if (giveOptions.length > 0) {
+      if (options.length > 0) {
         // Prefer resources with better trade rates (2:1 or 3:1 over 4:1)
-        const bestOption = giveOptions.sort((a, b) => {
-          const rateA = getTradeRate(state, aiPlayerId, a)
-          const rateB = getTradeRate(state, aiPlayerId, b)
-          return rateA - rateB // Lower is better (2 < 3 < 4)
-        })[0]
+        const bestOption = options.sort((a, b) => a.rate - b.rate)[0].give
         const reason = `Trading with the bank to get ${cap(m.terrain)} for a ${struct}.`
         return { give: bestOption, get: m.terrain, reason }
       }
@@ -304,102 +302,122 @@ export function runAIPlayOmen(state: GameState, aiPlayerId: PlayerId = DEFAULT_A
   return null
 }
 
-// ——— Player-to-player trade evaluation (needs-based + explainable AI) ———
+// ——— Trades between players ———
 
-export type TradeDecisionCode = 'ACCEPT_TRADE' | 'REJECT_HOARDING' | 'REJECT_KINGMAKING' | 'REJECT_NO_MATCH'
-export type TradeDecision = { accepted: boolean; reason: string; code?: TradeDecisionCode; resource?: Terrain }
+export type TradeDecisionCode =
+  | 'ACCEPT_TRADE'
+  | 'REJECT_HOARDING'
+  | 'REJECT_KINGMAKING'
+  | 'REJECT_NO_MATCH'
+  | 'REJECT_TOO_LITTLE'
+  | 'REJECT_NO_USE'
+  | 'REJECT_HELPS_YOU'
+export type TradeDecision = { accepted: boolean; code: TradeDecisionCode; resource?: Resource }
 
-type AIGoal = 'road' | 'settlement' | 'city'
+/** The computer never gives more than this many cards for each one it gets */
+const MOST_CARDS_PER_CARD = 2
+/** From this many points on, nobody trades with a player */
+const TOO_CLOSE_TO_WINNING = 8
+/** What a first, second, third... card of one kind is worth when it isn't needed for a building */
+const SPARE_WORTH = [1, 0.95, 0.75, 0.65, 0.5]
 
-function getGoalRequirements(goal: AIGoal): Partial<Record<Terrain, number>> {
-  return getBuildCost(goal === 'city' ? 'city' : goal === 'settlement' ? 'settlement' : 'road')
+/** How far ahead the computer wants to come out when its cards finish a settlement or city for the other player */
+const FINISHES_THEIR_BUILDING = 2
+
+type Plan = { cost: Partial<Record<Terrain, number>>; weight: number; big: boolean }
+
+/** What a computer player could be saving for. This comes from the board alone, never from its hand. */
+function getPlans(state: GameState, id: PlayerId): Plan[] {
+  const player = state.players[id - 1]
+  const costOf = (s: 'road' | 'settlement' | 'city') => (isOmensEnabled(state) ? getEffectiveBuildCost(state, id, s) : getBuildCost(s))
+  const plans: Plan[] = []
+  const hasSpot = player.settlementsLeft > 0 && getPlaceableVertices(state, id).length > 0
+  if (hasSpot) plans.push({ cost: costOf('settlement'), weight: 1.1, big: true })
+  if (player.citiesLeft > 0 && Object.values(state.vertices).some(v => v.structure?.player === id && v.structure.type === 'settlement')) {
+    plans.push({ cost: costOf('city'), weight: 1, big: true })
+  }
+  if (player.roadsLeft > 0) plans.push({ cost: costOf('road'), weight: hasSpot ? 0.5 : 0.9, big: false })
+  return plans
 }
 
-/** Guess what the AI is trying to build from its hand. */
-function guessAIGoal(
-  state: GameState,
-  aiPlayerId: PlayerId,
-  resources: Record<Terrain, number>
-): AIGoal {
-  const player = state.players[aiPlayerId - 1]
-  if (!player) return 'road'
-  if (player.citiesLeft > 0 && (resources.ore ?? 0) > 0) return 'city'
-  if (player.settlementsLeft > 0 && ((resources.wood ?? 0) > 0 || (resources.brick ?? 0) > 0)) return 'settlement'
-  return 'road'
+/** How often each resource comes in for this player, in chances out of 36 */
+function getIncome(state: GameState, id: PlayerId): Record<Terrain, number> {
+  const income: Record<Terrain, number> = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0, desert: 0 }
+  for (const v of Object.values(state.vertices)) {
+    if (v.structure?.player !== id) continue
+    for (const hexId of v.hexIds) {
+      const hex = state.hexes.find(h => h.id === hexId)
+      if (hex?.number) income[hex.terrain] += (DICE_WEIGHT[hex.number] ?? 0) * (v.structure.type === 'city' ? 2 : 1)
+    }
+  }
+  return income
+}
+
+const progress = (hand: Record<Terrain, number>, cost: Plan['cost']) => {
+  let have = 0
+  let need = 0
+  for (const r of RESOURCES) {
+    need += cost[r] ?? 0
+    have += Math.min(hand[r] || 0, cost[r] ?? 0)
+  }
+  return { have, complete: have === need }
 }
 
 /**
- * Evaluate a player-to-player trade offer from the AI's perspective.
- * Returns { accepted, reason } for explainable UX. Anti-kingmaking: reject if offerer has 8+ VP.
+ * One number for a whole hand: cards count more when they bring a building closer, more again when they
+ * complete it, less when there are many alike, and a little more when they rarely come in.
  */
-export function evaluateTradeOffer(
-  state: GameState,
-  aiPlayerId: PlayerId,
-  offeringPlayerId: PlayerId,
-  give: Terrain,
-  giveAmount: number,
-  want: Terrain,
-  wantAmount: number
-): TradeDecision {
+function handWorth(hand: Record<Terrain, number>, plans: Plan[], income: Record<Terrain, number>): number {
+  let worth = 0
+  for (const r of RESOURCES) {
+    const rarity = 1.15 - 0.03 * Math.min(income[r], 10)
+    for (let n = 0; n < (hand[r] || 0); n++) worth += rarity * SPARE_WORTH[Math.min(n, SPARE_WORTH.length - 1)]
+  }
+  const toward = plans
+    .map(({ cost, weight }) => {
+      const { have, complete } = progress(hand, cost)
+      return weight * (have + (complete ? 2 : 0))
+    })
+    .sort((a, b) => b - a)
+  toward.forEach((value, i) => (worth += i === 0 ? value : value * 0.25))
+  return worth
+}
+
+/** The hand after paying `out` and getting `into` */
+function handAfter(hand: Record<Terrain, number>, out: Bundle, into: Bundle): Record<Terrain, number> {
+  const after = { ...hand }
+  for (const r of RESOURCES) after[r] = (after[r] || 0) - (out[r] ?? 0) + (into[r] ?? 0)
+  return after
+}
+
+/**
+ * Would this computer player take the offer? It weighs its whole hand before and after, and says yes only
+ * when it comes out ahead, by more when the trade finishes a building for the other player. Since every yes
+ * makes its hand worth more, it can't be talked out of its cards by a chain of offers.
+ */
+export function evaluateTradeOffer(state: GameState, aiPlayerId: PlayerId, offeringPlayerId: PlayerId, give: Bundle, want: Bundle): TradeDecision {
   const ai = state.players[aiPlayerId - 1]
   const offerer = state.players[offeringPlayerId - 1]
-  if (!ai || !offerer) return { accepted: false, reason: "I can't trade right now." }
-  if (give === 'desert' || want === 'desert') return { accepted: false, reason: "That's not a valid trade." }
+  if (!ai || !offerer || !isFairShape(give, want) || !holdsBundle(ai, want)) return { accepted: false, code: 'REJECT_NO_MATCH' }
+  if (offerer.victoryPoints >= TOO_CLOSE_TO_WINNING) return { accepted: false, code: 'REJECT_KINGMAKING' }
+  if (bundleSize(want) > bundleSize(give) * MOST_CARDS_PER_CARD) return { accepted: false, code: 'REJECT_TOO_LITTLE' }
 
-  const offeringVP = offerer.victoryPoints ?? 0
-  if (offeringVP >= 8) {
-    return { accepted: false, reason: "You're too close to winning. I'm not helping you.", code: 'REJECT_KINGMAKING' }
-  }
+  const after = handAfter(ai.resources, want, give)
+  const plans = getPlans(state, aiPlayerId)
+  const income = getIncome(state, aiPlayerId)
+  const gain = handWorth(after, plans, income) - handWorth(ai.resources, plans, income)
+  const theirsAfter = handAfter(offerer.resources, give, want)
+  const finishesTheirs = getPlans(state, offeringPlayerId).some(
+    ({ cost, big }) => big && progress(theirsAfter, cost).complete && !progress(offerer.resources, cost).complete
+  )
+  if (gain > (finishesTheirs ? FINISHES_THEIR_BUILDING : 0.01)) return { accepted: true, code: 'ACCEPT_TRADE' }
+  if (gain > 0.01) return { accepted: false, code: 'REJECT_HELPS_YOU' }
 
-  const aiHas = ai.resources[want] ?? 0
-  if (aiHas < wantAmount) {
-    return {
-      accepted: false,
-      reason: `I don't have enough ${want} to make that trade.`,
-      code: 'REJECT_NO_MATCH',
-    }
-  }
-
-  const goal = guessAIGoal(state, aiPlayerId, ai.resources)
-  const goalReqs = getGoalRequirements(goal)
-  const goalLabel = goal === 'city' ? 'City' : goal === 'settlement' ? 'Settlement' : 'Road'
-
-  let utilityScore = 0
-  let hurtGoalResource: Terrain | null = null
-
-  // What the AI is giving up (what human wants)
-  const afterGive = (ai.resources[want] ?? 0) - wantAmount
-  const needForGoal = goalReqs[want] ?? 0
-  if (needForGoal > 0 && afterGive < needForGoal) {
-    utilityScore -= 5
-    hurtGoalResource = want
-  } else {
-    utilityScore += 1
-  }
-
-  // What the AI is getting (what human gives)
-  const getting = (ai.resources[give] ?? 0) + giveAmount
-  const needGive = goalReqs[give] ?? 0
-  if (needGive > 0 && (ai.resources[give] ?? 0) < needGive && getting >= needGive) {
-    utilityScore += 5
-  } else if (giveAmount > 0) {
-    utilityScore += 1
-  }
-
-  if (utilityScore > 0) {
-    return { accepted: true, reason: 'Deal. That helps me out.', code: 'ACCEPT_TRADE' }
-  }
-  if (hurtGoalResource) {
-    return {
-      accepted: false,
-      reason: `I can't do that. I'm saving my ${hurtGoalResource} for a ${goalLabel}.`,
-      code: 'REJECT_HOARDING',
-      resource: hurtGoalResource,
-    }
-  }
-  return {
-    accepted: false,
-    reason: "No thanks, that trade doesn't help my current strategy.",
-    code: 'REJECT_NO_MATCH',
-  }
+  // Say why: a card it is saving, too few cards in return, or cards it can't use
+  const now = plans
+    .map(plan => ({ plan, ...progress(ai.resources, plan.cost) }))
+    .sort((a, b) => b.plan.weight * b.have - a.plan.weight * a.have)[0]
+  const saving = now && RESOURCES.find(r => (want[r] ?? 0) > 0 && (after[r] || 0) < (now.plan.cost[r] ?? 0))
+  if (saving) return { accepted: false, code: 'REJECT_HOARDING', resource: saving }
+  return { accepted: false, code: bundleSize(give) < bundleSize(want) ? 'REJECT_TOO_LITTLE' : 'REJECT_NO_USE' }
 }

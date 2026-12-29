@@ -29,6 +29,7 @@ import {
   runAITrade,
   runAITurn,
 } from './ai'
+import { tradeWithBank } from './bank'
 import { appendGameLog, applyRollOrderRoll, getFirstPlayerIndex, getNextPlayerIndex, getSetupOrderSequence, seatName } from './state'
 import type { GameState, PlayerId, Terrain } from './types'
 
@@ -91,7 +92,7 @@ function pay(state: GameState, id: PlayerId, cost: Partial<Record<Terrain, numbe
 /** Hand the turn to the next player in the order that was rolled */
 export function endTurn(state: GameState): GameState {
   const nextIndex = getNextPlayerIndex(state)
-  let next: GameState = { ...state, currentPlayerIndex: nextIndex, lastDice: null, lastResourceFlash: null, robberPending: false }
+  let next: GameState = { ...state, currentPlayerIndex: nextIndex, lastDice: null, lastResourceFlash: null, robberPending: false, tableOffer: null }
   if (isOmensEnabled(next)) next = resetPlayerOmensFlagsForNewTurn(next, nextIndex)
   return appendGameLog(next, { type: 'turn', message: `Turn: Player ${nextIndex + 1}'s turn` })
 }
@@ -154,6 +155,8 @@ export const noEvents = {
   lastOmenDebuffDrawn: null,
   lastOmenBuffPlayed: null,
   lastPantryNegation: null,
+  lastTrade: null,
+  tableOffer: null,
 } satisfies Partial<GameState>
 
 function robberStep(state: GameState, id: PlayerId): GameState {
@@ -179,12 +182,8 @@ function buildOrEndStep(state: GameState, id: PlayerId): GameState {
   if (card && card.cardId !== 'robbers_regret') return playOmenCard(state, id, card.cardId, card.targets)
 
   const trade = runAITrade(state, id)
-  const player = state.players[id - 1]
-  if (trade && (player.resources[trade.give] || 0) >= 4) {
-    player.resources[trade.give] -= 4
-    player.resources[trade.get] = (player.resources[trade.get] || 0) + 1
-    return state
-  }
+  const traded = trade && tradeWithBank(state, id, trade.give, trade.get)
+  if (traded) return traded
 
   const decision = runAITurn(state, id)
   if (decision.action === 'end') return endTurn(state)

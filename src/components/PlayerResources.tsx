@@ -3,6 +3,8 @@ import { TERRAIN_COLORS, TERRAIN_LABELS } from '../game/terrain'
 import type { PlayOmenTargets } from '../game/omens'
 import { AnimatedResourceIcon } from './AnimatedResourceIcon'
 import { BuildCostsInline, type BuildCostDebuffSources } from './BuildCostsLegend'
+import { TradeMarket } from './TradeMarket'
+import type { TableTrade } from './TradeMarket'
 import type { Terrain } from '../game/types'
 
 const RESOURCE_OPTIONS: Terrain[] = ['wood', 'brick', 'sheep', 'wheat', 'ore']
@@ -46,19 +48,8 @@ interface PlayerResourcesProps {
   onSetTradeGet?: (terrain: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore') => void
   onTrade?: (give: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore', get: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore') => void
   onSetErrorMessage?: (message: string | null) => void
-  /** Single-player: broadcast 1:1 trade offer to all AI opponents. When set, trade form shows Trade Market UI. */
-  onOfferToTable?: (give: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore', get: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore') => void
-  /** Single-player: 'idle' | 'considering' | 'resolved' — state of the table trade flow. */
-  tableTradeState?: 'idle' | 'considering' | 'resolved'
-  /** Single-player: when resolved with multiple acceptors, acceptedAIs + rejected for UI. */
-  tableTradeResolution?: {
-    acceptedAIs: number[]
-    rejected: { playerId: number; message: string }[]
-    give: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore'
-    get: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore'
-  } | null
-  /** Single-player: when multiple AIs accepted, human finalizes trade with chosen AI. */
-  onFinalizeTableTrade?: (playerId: number) => void
+  /** Offers to the other players. When set, the trade form shows the Trade Market. */
+  tableTrade?: TableTrade
   canAfford?: (player: PlayerForResources, structure: 'road' | 'settlement' | 'city') => boolean
   getMissingResources?: (player: PlayerForResources, structure: 'road' | 'settlement' | 'city') => Array<{ terrain: Terrain; need: number }>
   getTradeRate?: (give: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore') => number
@@ -211,10 +202,7 @@ export function PlayerResources({
   onSetTradeGet,
   onTrade,
   onSetErrorMessage,
-  onOfferToTable,
-  tableTradeState = 'idle',
-  tableTradeResolution = null,
-  onFinalizeTableTrade,
+  tableTrade,
   canAfford,
   getMissingResources,
   getTradeRate,
@@ -434,9 +422,9 @@ export function PlayerResources({
                   })()}
                   {(() => {
                     const canAffordAnyTrade = getTradeRate && RESOURCE_OPTIONS.some((t) => (p.resources[t] || 0) >= getTradeRate(t as 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore'))
-                    const canOfferToPlayer = onOfferToTable && RESOURCE_OPTIONS.some((t) => (p.resources[t] || 0) >= 1) && tradeGive !== tradeGet
+                    const canOfferToPlayer = tableTrade && RESOURCE_OPTIONS.some((t) => (p.resources[t] || 0) >= 1)
                     const tradeDisabled = !canAffordAnyTrade && !canOfferToPlayer
-                    const hasPlayerTrade = players.length >= 2 && onOfferToTable != null
+                    const hasPlayerTrade = tableTrade != null
                     return (
                       <>
                         <button
@@ -459,96 +447,19 @@ export function PlayerResources({
                     )
                   })()}
                 </div>
-                {tradeFormOpen && onSetTradeGive && onSetTradeGet && tradeGive && tradeGet && (() => {
+                {(tradeFormOpen || tableTrade?.offer) && onSetTradeGive && onSetTradeGet && tradeGive && tradeGet && (() => {
                   const tradeRate = getTradeRate && tradeGive !== 'desert' ? getTradeRate(tradeGive as 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore') : 4
-                  const showTradeMarket = (onOfferToTable && isActive) || (players.length >= 2 && isActive && phase === 'playing')
+                  // An Omen card can change the rate; say so, or it looks like the harbor doesn't work
+                  const tradeOmen = activeOmensEffects.find(e => e.cardId === 'friendly_trade_caravan')
+                    ?? activeOmensEffects.find(e => e.cardId === 'poor_trade_season')
                   return (
                     <div style={{ padding: 12, borderRadius: 8, background: 'rgba(42,26,10,0.08)', border: '1px solid #D9BDA5' }}>
-                      {/* Trade Market: broadcast offer to all AI opponents */}
-                      {showTradeMarket && (
-                        <div style={{ marginBottom: 12, paddingBottom: 12, borderBottom: '1px solid #D9BDA5' }}>
-                          <div style={{ fontSize: 13, marginBottom: 4, color: '#2A1A0A', fontWeight: 600 }}>
-                            Trade Market
-                          </div>
-                          <div style={{ fontSize: 11, marginBottom: 8, color: '#5C5348' }}>
-                            Offer resources to the table. Anyone with the cards can accept.
-                          </div>
-                          {tableTradeState === 'considering' ? (
-                            <div style={{ fontSize: 12, color: '#5C5348', fontStyle: 'italic' }}>
-                              The table is reviewing your offer...
-                            </div>
-                          ) : tableTradeState === 'resolved' && tableTradeResolution && tableTradeResolution.acceptedAIs.length > 0 ? (
-                            <div>
-                              <div style={{ fontSize: 12, marginBottom: 8, color: '#2A1A0A', fontWeight: 500 }}>
-                                Your offer was accepted! Choose who to trade with:
-                              </div>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                                {tableTradeResolution.acceptedAIs.map((pid) => {
-                                  const pl = players.find(x => x.id === pid)
-                                  return (
-                                    <div key={pid} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                      <span style={{ color: '#16a34a' }}>✓</span>
-                                      <span style={{ fontSize: 13, color: '#2A1A0A' }}>{pl?.name ?? `Player ${pid}`}</span>
-                                      <button
-                                        type="button"
-                                        onClick={() => onFinalizeTableTrade?.(pid)}
-                                        style={{ marginLeft: 'auto', padding: '6px 12px', borderRadius: 6, border: 'none', background: '#4A7AB8', color: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
-                                      >Trade</button>
-                                    </div>
-                                  )
-                                })}
-                                {tableTradeResolution.rejected.map((r) => {
-                                  const pl = players.find(x => x.id === r.playerId)
-                                  return (
-                                    <div key={r.playerId} style={{ display: 'flex', alignItems: 'center', gap: 8, opacity: 0.8 }}>
-                                      <span style={{ color: '#dc2626' }}>✗</span>
-                                      <span style={{ fontSize: 13, color: '#5C5348' }}>{pl?.name ?? `Player ${r.playerId}`}</span>
-                                      <span style={{ fontSize: 11, color: '#5C5348' }}>— {r.message}</span>
-                                    </div>
-                                  )
-                                })}
-                              </div>
-                            </div>
-                          ) : (
-                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                              <label style={{ fontSize: 13, color: '#2A1A0A' }}>
-                                Give 1: <select value={tradeGive} onChange={e => onSetTradeGive(e.target.value as 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore')} style={{ marginLeft: 4, padding: '6px 8px', borderRadius: 6, background: '#FFFBF0', color: '#2A1A0A', border: '1px solid #D9BDA5', fontSize: 12 }}>
-                                  {RESOURCE_OPTIONS.filter(t => t !== 'desert').map(t => <option key={t} value={t}>{TERRAIN_LABELS[t]} ({p.resources[t] || 0})</option>)}
-                                </select>
-                              </label>
-                              <label style={{ fontSize: 13, color: '#2A1A0A' }}>
-                                Get 1: <select value={tradeGet} onChange={e => onSetTradeGet(e.target.value as 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore')} style={{ marginLeft: 4, padding: '6px 8px', borderRadius: 6, background: '#FFFBF0', color: '#2A1A0A', border: '1px solid #D9BDA5', fontSize: 12 }}>
-                                  {RESOURCE_OPTIONS.filter(t => t !== 'desert').map(t => <option key={t} value={t}>{TERRAIN_LABELS[t]}</option>)}
-                                </select>
-                              </label>
-                              <button
-                                type="button"
-                                disabled={!onOfferToTable || (p.resources[tradeGive] || 0) < 1 || tradeGive === tradeGet}
-                                onClick={() => {
-                                  if (!onOfferToTable || (p.resources[tradeGive] || 0) < 1 || tradeGive === tradeGet) return
-                                  onOfferToTable(tradeGive as 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore', tradeGet as 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore')
-                                }}
-                                style={{
-                                  padding: '8px 16px',
-                                  borderRadius: 8,
-                                  border: 'none',
-                                  background: !onOfferToTable || (p.resources[tradeGive] || 0) < 1 || tradeGive === tradeGet ? '#E8E0D5' : '#4A7AB8',
-                                  color: !onOfferToTable || (p.resources[tradeGive] || 0) < 1 || tradeGive === tradeGet ? '#5C5348' : '#fff',
-                                  cursor: !onOfferToTable || (p.resources[tradeGive] || 0) < 1 || tradeGive === tradeGet ? 'not-allowed' : 'pointer',
-                                  fontSize: 13,
-                                  fontWeight: 600,
-                                  boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
-                                }}
-                              >Offer to Table</button>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                      {tableTrade && <TradeMarket resources={p.resources} trade={tableTrade} />}
                       <div style={{ fontSize: 13, marginBottom: 8, color: '#2A1A0A', fontWeight: 500 }}>
                         Bank: give {tradeRate} of one, get 1 of another:
-                        {tradeRate < 4 && (
+                        {(tradeOmen || tradeRate < 4) && (
                           <span style={{ marginLeft: 6, color: '#B45309', fontSize: 11 }}>
-                            (Harbor rate: {tradeRate}:1)
+                            {tradeOmen ? `(${getOmenCardName(tradeOmen.cardId)} card: ${tradeRate}:1)` : `(Harbor rate: ${tradeRate}:1)`}
                           </span>
                         )}
                       </div>
@@ -565,12 +476,13 @@ export function PlayerResources({
                         </label>
                         <button
                           type="button"
+                          disabled={tradeGive === tradeGet}
                           onClick={() => { if ((p.resources[tradeGive] || 0) < tradeRate) { onSetErrorMessage?.(`Insufficient resources. Need ${tradeRate} ${TERRAIN_LABELS[tradeGive]} to trade.`) } else { onTrade?.(tradeGive as 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore', tradeGet as 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore') } }}
-                          style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#C17D5B', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600, boxShadow: '0 2px 6px rgba(0,0,0,0.15)' }}
+                          style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: tradeGive === tradeGet ? '#E8E0D5' : '#C17D5B', color: tradeGive === tradeGet ? '#5C5348' : '#fff', cursor: tradeGive === tradeGet ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 600, boxShadow: '0 2px 6px rgba(0,0,0,0.15)' }}
                         >Confirm</button>
                         <button
                           type="button"
-                          onClick={() => onSetTradeFormOpen?.(false)}
+                          onClick={() => { onSetTradeFormOpen?.(false); if (tableTrade?.offer) tableTrade.onTakeBack() }}
                           style={{ padding: '8px 16px', borderRadius: 8, border: '1px solid #D9BDA5', background: '#E8E0D5', color: '#2A1A0A', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
                         >Cancel</button>
                       </div>
