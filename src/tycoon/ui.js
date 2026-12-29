@@ -414,7 +414,7 @@ export function start(root, opts = {}) {
   function drawSheet() {
     if (!sheet) return;
     const [kind, i] = sheet, body = { place: placeSheet, district: districtSheet, side: sideSheet, trade: tradeSheet, log: logSheet }[kind](i), d = $('sheet'), top = d.scrollTop;
-    d.innerHTML = `<div class="pop ${kind}">${body}${kind === 'trade' ? '' : '<button class="btn" data-do="close">Back to the board</button>'}</div>`; d.scrollTop = top;
+    d.innerHTML = `<div class="pop for-${kind}">${body}${kind === 'trade' ? '' : '<button class="btn" data-do="close">Back to the board</button>'}</div>`; d.scrollTop = top;
   }
   function showSheet(kind, i) { if (kind !== 'side') sheetNote = ''; if (kind !== 'trade') trade = null; sheet = [kind, i]; drawSheet(); openDialog('sheet'); $('sheet').scrollTop = 0; }
 
@@ -505,7 +505,7 @@ export function start(root, opts = {}) {
   function draw() {
     if (stopped) return;
     const v = viewStreak(read().streak, today()), st = shown;
-    $('sub').innerHTML = `<b>${game.kind === 'day' ? 'Day ' + G.dayNumber(game.day) + ' · ' : ''}${G.MODES[modeOf()].name}</b><i>&nbsp;· round ${st.R.rounds < 999 ? Math.min(st.round, st.R.rounds) + '/' + st.R.rounds : st.round}</i>`;
+    $('sub').innerHTML = `${game.kind === 'day' ? `<i>Day ${G.dayNumber(game.day)}</i><i class="roomy">&nbsp;· ${G.MODES[modeOf()].name}</i>` : `<i>${G.MODES[modeOf()].name}</i>`}<i>&nbsp;· round ${st.R.rounds < 999 ? Math.min(st.round, st.R.rounds) + '/' + st.R.rounds : st.round}</i>`;
     $('run').innerHTML = L.flameSvg() + `<span>${v.run}</span>`; $('run').setAttribute('aria-label', plural(v.run, 'day') + ' in a row. See your streak and badges');
     $('play').hidden = view !== 'play'; $('page').hidden = view === 'play'; $('back').hidden = view === 'play';
     for (const b of root.querySelectorAll('header button')) { if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
