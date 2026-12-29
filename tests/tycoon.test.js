@@ -181,3 +181,8 @@ test('when cash changes hands, nobody pays more than twice today’s price of wh
     for (const l of b.log) if (l[0] === 'deal' && l[1].cash) { const d = l[1], pays = d.cash > 0 ? listed(a, d.give) + d.cash : listed(a, d.get) - d.cash; assert.ok(pays <= 2 * listed(a, d.cash > 0 ? d.get : d.give) + 5, JSON.stringify(d)); }
   });
 });
+test('every move a piece makes is told to the page, so the board never falls behind', () => {
+  for (let g = 0; g < 60; g++) playOut('told' + g, ['steady', 'sharp', 'rookie'], g % 2 ? CLASSIC : {}, (a, m, b) => {
+    [0, 1, 2].forEach((k) => { if (a.at[k] !== b.at[k]) { const told = b.log.filter((l) => (l[0] === 'moved' || l[0] === 'jam') && l[1] === k).pop(); assert.ok(told, `seat ${k} moved in silence after ${m}`); assert.equal(told[0] === 'jam' ? 10 : told[2], b.at[k]); } });
+  });
+});

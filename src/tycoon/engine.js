@@ -192,7 +192,7 @@ function card(s, list, name, n) {
   const cash = (c.cash || 0) + (c.perBuilding || 0) * small + (c.perBuilding || 0) * 4 * tall;
   if (c.pass) s.passes[me]++;
   else if (c.jam) jam(s);
-  else if (c.to === 0) { s.at[me] = 0; s.cash[me] += s.R.payday; }
+  else if (c.to === 0) forward(s, 0);
   else if (c.to) { forward(s, c.to); land(s, n); }
   else if (c.near) { forward(s, BURGERS.find((x) => x > s.at[me]) ?? BURGERS[0]); land(s, n, 2); }
   else if (c.back) { s.at[me] -= c.back; s.log.push(['moved', me, s.at[me], -c.back]); land(s, n); }

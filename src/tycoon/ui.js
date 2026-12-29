@@ -120,8 +120,9 @@ export function start(root, opts = {}) {
   }
   const buildingWords = (st, b) => (b === st.R.top ? 'a tower' : plural(b, 'house'));
   async function drive(seat, to, n, id) {
-    const from = board.at[seat];
-    if (!calm && !hurry && n > 0) { for (let k = 1; k <= n; k++) { board.put(seat, (from + k) % 40); await wait(k === n ? 170 : 105); if (id !== run) return; } }
+    // A card that sends you somewhere gives no count, so you drive all the way round, only quicker.
+    const from = board.at[seat], far = n || (to - from + 40) % 40, pace = n ? 105 : 55;
+    if (!calm && !hurry && far > 0) { for (let k = 1; k <= far; k++) { board.put(seat, (from + k) % 40); await wait(k === far ? 170 : pace); if (id !== run) return; } }
     board.put(seat, to);
   }
   const showScene = (kind, title, text, icon = '') => { scene = { kind, title, text, icon }; };
