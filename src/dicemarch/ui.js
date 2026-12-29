@@ -6,7 +6,7 @@ import { markDay, newStreak, REST_EVERY, REST_MAX, viewStreak } from '../daily/s
 import { award, progress, SITE_BADGES } from '../daily/achievements.js';
 import { makeLocalTable, rank } from '../daily/table.js';
 import { makeSound } from '../daily/sound.js';
-import { act, battle, canTrade, forecast, joined, kindOf, landOf, landsOf, mustTrade, NEUTRAL, score, TRADE, tradeWorth, YOU } from './engine.js';
+import { act, battle, canTrade, facing, forecast, joined, kindOf, landOf, landsOf, mustTrade, NEUTRAL, score, TRADE, tradeWorth, YOU } from './engine.js';
 import { bestTrade, LEVELS, rivalTurn } from './minds.js';
 import { CLASSIC, OMEN } from './rulesets.js';
 import { readsWell } from './shape.js';
@@ -153,6 +153,12 @@ export function start(root, opts = {}) {
   }
   const targets = (i) => (s.marches > 0 && s.troops[i] > 1 ? s.map.near[i].filter((n) => s.owner[n] !== me) : []);
   const placesToGo = (i) => (s.moved || s.troops[i] < 2 ? [] : landsOf(s, me).filter((n) => n !== i && joined(s, i, n)));
+  function facingWords(i, land) {
+    const { open, rivals } = facing(s, i);
+    if (rivals.length) return rivals.map(([o, n], k) => nameOf(o) + (k ? ' has ' + n : ' has ' + plural(n, 'troop') + ' beside ' + land)).join(', ') + '.';
+    return open ? 'Only open land is beside ' + land + ', and that never attacks.' : 'Nobody can attack ' + land + ': it touches only your lands and water.';
+  }
+  const borderWords = () => 'Bright edges are your border. ' + (landsOf(s, me).some((i) => facing(s, i).rivals.length) ? 'Arrows show where a rival can attack.' : 'Open land never attacks.');
   function choose(i) {
     // Picks one of your lands, and says so when there's nothing it can attack.
     clear();
@@ -511,8 +517,8 @@ export function start(root, opts = {}) {
     if (news) return news;
     if (mode === 'walls') return 'Tap one of your lands to give it high walls.';
     if (card !== null) return cardWords(card);
-    if (s.muster > 0) return (note ? note + '\n' : '') + 'Place ' + plural(s.muster, 'troop') + ': tap your ' + myColor + 'lands.' + (tradeNow() && !note ? '\nYou can trade in three cards for ' + tradeWorth(s.trades) + ' more.' : '');
-    if (pick) return 'Move ' + pick.n + ' of ' + s.troops[from] + '. ' + (s.troops[from] - pick.n) + ' stay' + (s.troops[from] - pick.n === 1 ? 's' : '') + ' behind.';
+    if (s.muster > 0) return (note ? note + '\n' : '') + 'Place ' + plural(s.muster, 'troop') + ': tap your ' + myColor + 'lands.' + (note ? '' : '\n' + (last !== null && s.owner[last] === me ? facingWords(last, 'that land') : tradeNow() ? 'You can trade in three cards for ' + tradeWorth(s.trades) + ' more.' : borderWords()));
+    if (pick) return 'Move ' + pick.n + ' of ' + s.troops[from] + '. ' + (s.troops[from] - pick.n) + ' stay' + (s.troops[from] - pick.n === 1 ? 's' : '') + ' behind.\n' + facingWords(pick.to, 'where they’re going');
     if (note) return note;
     if (mode === 'move') return 'Tap a joined land of yours to move there.';
     if (aim !== null) return percent(forecast(s, from, aim).chance) + ' to take it if you keep rolling. Each pair of dice costs the loser 1.';
@@ -548,14 +554,17 @@ export function start(root, opts = {}) {
         tags.set(n, { kind: c >= 0.5 ? 'win' : 'lose', text: percent(c) });
       }
     }
+    // Your border is marked whenever you're deciding where troops should stand, not while you aim or fight.
+    const border = myTurn && (mode === 'in' || (!fight && mode !== 'siege' && (from === null || mode === 'move')));
+    const borderLabel = (i) => { const { open, rivals } = facing(s, i), who = rivals.map(([o]) => nameOf(o)).concat(open ? 'open land' : []); return who.length ? ', on your border with ' + who.join(' and ') : ', behind your border'; };
     const label = (i) => {
       const what = i === s.map.crown ? ', the crown' : s.map.homes.includes(i) ? ', a keep' : s.map.towns.has(i) ? ', a town' : s.map.hills.has(i) ? ', a hill' : '';
       const g = tags.get(i);
-      return (st.owner[i] === NEUTRAL ? 'Open land' : st.owner[i] === me ? 'Your land' : nameOf(st.owner[i]) + '’s land') + what + ', ' + plural(st.troops[i], 'troop') + (g ? ', ' + g.text + ' chance to win' : '');
+      return (st.owner[i] === NEUTRAL ? 'Open land' : st.owner[i] === me ? 'Your land' : nameOf(st.owner[i]) + '’s land') + what + ', ' + plural(st.troops[i], 'troop') + (border && st.owner[i] === me ? borderLabel(i) : '') + (g ? ', ' + g.text + ' chance to win' : '');
     };
     const named = new Map();
     if (myTurn) for (const i of mode === 'trade' ? chosen : card === null ? [] : [card]) { const l = landOf(hand()[i]); if (l !== null) named.set(l, s.owner[l] === me); }
-    return { named, can, eager, tags, from, flash, label, arrow: pick && pick.in && !fight ? [from, pick.to] : arrow, fight, me, quiet: calm || s.muster > 0 || mode === 'trade' };
+    return { named, border, can, eager, tags, from, flash, label, arrow: pick && pick.in && !fight ? [from, pick.to] : arrow, fight, me, quiet: calm || s.muster > 0 || mode === 'trade' };
   }
   // What the board shows: the troops before a roll until the dice settle, and your move as you size it.
   function shownState() {

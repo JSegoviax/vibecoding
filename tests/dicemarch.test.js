@@ -218,3 +218,20 @@ test('death matches end with one side standing, and nobody ever holds up a turn 
 test('a death match is over for you when your last land falls', () => {
   let lost = 0; for (let i = 0; i < 12; i++) { const end = playHouse(G.freeMap(i, 5, CLASSIC, true), 'pip', 'rookie', [0, 0]).state; if (end.out.includes(0)) { lost++; assert.ok(end.over); assert.notEqual(end.won, 0); } } assert.ok(lost > 3);
 });
+test('an attack only ever comes from a side the border marks show', () => {
+  let hits = 0, safe = 0;
+  for (const rules of [CLASSIC, OMEN]) for (let n = 0; n < 6; n++) {
+    let s = E.newGame(G.freeMap(n, 3, rules, n % 2 > 0));
+    for (let t = 0; t < 45 && !s.over; t++) for (const m of rivalTurn(s, { style: 'steady' }).moves) {
+      if (m[0] === 'hit') {
+        const { open, rivals } = E.facing(s, m[2]);
+        if (s.owner[m[2]] >= 0) { hits++; assert.ok(rivals.some(([o, troops]) => o === s.seat && troops >= s.troops[m[1]])); }
+        assert.ok(E.facing(s, m[1]).open || E.facing(s, m[1]).rivals.length);
+        if (!open && !rivals.length) safe++;
+      }
+      s = E.act(s, m);
+      if (s.over) break;
+    }
+  }
+  assert.ok(hits > 100); assert.equal(safe, 0);
+});

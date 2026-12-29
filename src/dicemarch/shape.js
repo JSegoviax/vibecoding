@@ -156,7 +156,7 @@ function drawShape(map) {
       pts = pts.concat(e.slice(0, -1));
       const j = index.get(k(c[0] + DIRS[d][0], c[1] + DIRS[d][1]));
       if (j === undefined) borders.push({ a: i, b: -1, d: 'M' + text(e) });
-      else if (j > i) borders.push({ a: i, b: j, d: 'M' + text(e), mid: e[e.length >> 1] });
+      else if (j > i) borders.push({ a: i, b: j, d: 'M' + text(e), mid: e[e.length >> 1], ends: [e[0], e[e.length - 1]] });
     }
     polys.push(pts);
     return 'M' + text(pts) + 'Z';

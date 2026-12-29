@@ -82,7 +82,8 @@ export function DicemarchHowToPlayPage() {
           to hold your ground.
         </p>
         <p>
-          <strong>Troops behind the lines do nothing.</strong> Use your one move each turn to bring them to a border.
+          <strong>Troops behind the lines do nothing.</strong> Use your one move each turn to bring
+          them to a land with a bright edge.
         </p>
         <Link className="play-now" to={DICEMARCH_PATH}>
           Play today’s island

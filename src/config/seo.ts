@@ -115,7 +115,7 @@ export const PAGES: PageSeo[] = [
     path: DICEMARCH_PATH,
     title: 'Dicemarch: Free Daily Risk-Style Dice Strategy Game',
     description: DICEMARCH_DESCRIPTION,
-    lastmod: '2026-12-27',
+    lastmod: '2026-12-28',
     image: DICEMARCH_IMAGE,
     source: 'src/pages/DicemarchPage.tsx',
     jsonLd: [
@@ -143,7 +143,7 @@ export const PAGES: PageSeo[] = [
     title: 'How to Play Dicemarch: Turns, Dice, Cards and Scoring',
     description:
       'The rules of Dicemarch: placing troops, rolling three dice against two, trading in cards, Classic and Omen rules, death matches, points and streaks.',
-    lastmod: '2026-12-27',
+    lastmod: '2026-12-28',
     image: DICEMARCH_IMAGE,
     source: 'src/pages/DicemarchHowToPlayPage.tsx',
   },

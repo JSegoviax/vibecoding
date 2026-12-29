@@ -128,6 +128,14 @@ export function income(s, seat) {
   }
   return lands ? 2 + Math.floor(lands / 3) + extra : 0;
 }
+// Who stands beside a land: how many troops each other side has there, and whether it touches
+// open land, which never attacks. With neither, nobody can reach it.
+export function facing(s, i) {
+  const rivals = new Map();
+  let open = false;
+  for (const n of s.map.near[i]) { const o = s.owner[n]; if (o === NEUTRAL) open = true; else if (o !== s.owner[i]) rivals.set(o, (rivals.get(o) || 0) + s.troops[n]); }
+  return { open, rivals: [...rivals] };
+}
 // The dice a land adds to its defense, and why.
 export const extraDice = (s, i) => { const d = s.map.duel; return (s.map.hills.has(i) ? d.hill : 0) + (s.map.homes.includes(i) ? d.keep : 0) + (s.walls[i] >= 0 ? d.high : 0); };
 // Before an attack: what each side would roll, the chance of taking the land if you keep

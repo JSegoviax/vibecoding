@@ -3,9 +3,9 @@
 import { makeShape } from './shape.js';
 
 export const SIDES = [
-  { name: 'You', token: '#3e9bff', edge: '#1c5ca6', land: '#1b3a63', ink: '#06152a' },
-  { name: 'Rust', token: '#f4512f', edge: '#8f2a14', land: '#5a2219', ink: '#1f0702' },
-  { name: 'Gold', token: '#ffe07a', edge: '#b08f2c', land: '#5e5222', ink: '#241c02' },
+  { name: 'You', token: '#3e9bff', edge: '#1c5ca6', land: '#1b3a63', ink: '#06152a', lit: '#b9deff' },
+  { name: 'Rust', token: '#f4512f', edge: '#8f2a14', land: '#5a2219', ink: '#1f0702', lit: '#ffc3b3' },
+  { name: 'Gold', token: '#ffe07a', edge: '#b08f2c', land: '#5e5222', ink: '#241c02', lit: '#fff6d2' },
 ];
 export const OPEN = { token: '#8a94a8', edge: '#161c2a', land: '#222a3a', ink: '#d5dce8' };
 export const side = (o) => (o < 0 ? OPEN : SIDES[o]);
@@ -57,7 +57,7 @@ export function boardSvg(map) {
   o += '<g id="lands">' + sh.lands.map((_, i) => `<g clip-path="url(#c${i})">${`<use href="#p${i}"/>`.repeat(6)}</g>`).join('') + '</g>';
   o += `<g clip-path="url(#all)"><path d="${sh.contours}" fill="none" stroke="#fff" stroke-opacity=".15" stroke-width="1" stroke-linejoin="round"/></g>`;
   // Shared borders are dotted, like borders on a map: you can cross them.
-  o += '<path id="thin" fill="none" stroke="#c9d3e6" stroke-opacity=".6" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="0.1 4.2"/><path id="thick" fill="none" stroke="#080c15" stroke-width="5" stroke-linejoin="round"/><path id="line" fill="none" stroke="#fff" stroke-width="2.2" stroke-dasharray="5.5 3.5"/>';
+  o += '<path id="thin" fill="none" stroke="#c9d3e6" stroke-opacity=".6" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="0.1 4.2"/><path id="thick" fill="none" stroke="#080c15" stroke-width="5" stroke-linejoin="round"/><path id="others" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5" stroke-dasharray="4 5"/><path id="line" fill="none" stroke="#fff" stroke-width="2.2" stroke-dasharray="5.5 3.5"/>';
   o += `</svg><svg class="live" ${box} role="group" aria-label="The island">`;
   o += '<g id="hits">' + sh.lands.map((_, i) => `<use class="hit" data-land="${i}" href="#p${i}"/>`).join('') + '</g>';
   o += '<g id="over"></g><g id="marks">' + map.cells.map((_, i) => { const m = markFor(map, i), [x, y] = sh.spots[i]; return m ? `<path class="mark" data-mark="${i}" transform="translate(${f1(x)} ${f1(y - 15)})" d="${MARKS[m]}"/>` : ''; }).join('') + '</g>';
@@ -138,17 +138,41 @@ export function makeBoard(host, map) {
   let bordersFor = '', fightFor = null;
   const spot = (i) => { const [x, y] = shape.spots[i]; return [x, y + (markFor(map, i) ? 4 : 1)]; };
   const seen = facts(map, shape, spot);
+  // Where your lands meet somebody else's: a bright edge along your side of it, and an arrow
+  // pointing in wherever a rival could attack. Lands with nothing to fear step back.
+  function borderSvg(s, me) {
+    const c = side(me), edges = new Map();
+    let o = '', arrows = '';
+    for (const b of shape.borders) {
+      if (b.b < 0 || (s.owner[b.a] === me) === (s.owner[b.b] === me)) continue;
+      const [i, n] = s.owner[b.a] === me ? [b.a, b.b] : [b.b, b.a], who = s.owner[n];
+      edges.set(i, (edges.get(i) || '') + b.d);
+      if (who < 0) continue;
+      // It crosses the border square on, from their side to yours.
+      const [x, y] = b.mid, [p, q] = shape.spots[n], [v, w] = shape.spots[i], [e, f] = b.ends, up = [e[1] - f[1], f[0] - e[0]];
+      const way = up[0] * (v - p) + up[1] * (w - q) < 0 ? -1 : 1, turn = (Math.atan2(up[1] * way, up[0] * way) * 180) / Math.PI;
+      arrows += `<path class="threat" data-at="${i}" transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(turn)})" d="M-9-3H.5V-7.5L11.5 0 .5 7.5V3H-9Z" fill="${side(who).token}" stroke="#080c15" stroke-width="3" stroke-linejoin="round" paint-order="stroke"/>`;
+    }
+    s.owner.forEach((w, i) => {
+      if (w !== me) return;
+      const d = edges.get(i);
+      o += d ? `<g class="edge" data-edge="${i}" clip-path="url(#c${i})" fill="none" stroke="${c.lit}" stroke-linejoin="round" stroke-linecap="round">${[[26, 0.16], [19, 0.28], [13, 0.95]].map(([k, a]) => `<path d="${d}" stroke-width="${k}" stroke-opacity="${a}"/>`).join('')}</g>` : `<use class="inner" data-inner="${i}" href="#p${i}" fill="#0b1020" fill-opacity=".5"/>`;
+    });
+    return o + arrows;
+  }
   return {
     shape, facts: seen,
     draw(s, ui) {
-      const owners = s.owner.join();
+      const me = ui.me || 0, owners = s.owner.join() + '/' + me;
       if (owners !== bordersFor) {
         bordersFor = owners;
         const inner = shape.borders.filter((b) => b.b >= 0);
-        const front = inner.filter((b) => s.owner[b.a] !== s.owner[b.b]).map((b) => b.d).join('');
+        const front = inner.filter((b) => s.owner[b.a] !== s.owner[b.b]), yours = (b) => s.owner[b.a] === me || s.owner[b.b] === me, path = (l) => l.map((b) => b.d).join('');
         $('#thin').setAttribute('d', inner.filter((b) => s.owner[b.a] === s.owner[b.b]).map((b) => b.d).join(''));
-        $('#thick').setAttribute('d', front);
-        $('#line').setAttribute('d', front);
+        $('#thick').setAttribute('d', path(front));
+        // Your own border is the bold one. Everyone else's is there, but quieter.
+        $('#line').setAttribute('d', path(front.filter(yours)));
+        $('#others').setAttribute('d', path(front.filter((b) => !yours(b))));
       }
       for (let i = 0; i < map.cells.length; i++) {
         const o = s.owner[i], was = had[i], c = side(o);
@@ -174,10 +198,11 @@ export function makeBoard(host, map) {
       }
       let over = '', top = '';
       s.walls.forEach((w, i) => { if (w >= 0) over += `<g clip-path="url(#c${i})"><use href="#p${i}" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="4 3" stroke-opacity=".55"/></g>`; });
+      if (ui.border) over += borderSvg(s, me);
       // The lands your cards name.
       for (const [i, own] of ui.named || []) over += `<g class="named" clip-path="url(#c${i})"><use href="#p${i}" fill="#b79cff" fill-opacity="${own ? 0.34 : 0.2}" stroke="#b79cff" stroke-width="9"/></g>`;
       if (ui.flash !== null && ui.flash !== undefined) over += `<use class="flash" href="#p${ui.flash}" fill="#fff"/>`;
-      for (const i of ui.can) if (s.owner[i] !== (ui.me || 0)) over += `<g clip-path="url(#c${i})"><use href="#p${i}" fill="#fff" fill-opacity=".17" stroke="#fff" stroke-width="5" stroke-dasharray="5 4"/></g>`;
+      for (const i of ui.can) if (s.owner[i] !== me) over += `<g clip-path="url(#c${i})"><use href="#p${i}" fill="#fff" fill-opacity=".17" stroke="#fff" stroke-width="5" stroke-dasharray="5 4"/></g>`;
       if (ui.from !== null) over += `${[[14, 0.1], [10, 0.16], [7, 0.25]].map(([w, a]) => `<use href="#p${ui.from}" fill="none" stroke="#fff" stroke-opacity="${a}" stroke-width="${w}" stroke-linejoin="round"/>`).join('')}<use href="#p${ui.from}" fill="#fff" fill-opacity=".2"/><use href="#p${ui.from}" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/>`;
       // A small arrowhead on every border the chosen land can attack across.
       if (ui.from !== null) for (const b of shape.borders) {
