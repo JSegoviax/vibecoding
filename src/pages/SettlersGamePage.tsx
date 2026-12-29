@@ -19,6 +19,7 @@ import {
   applyRollOrderRoll,
 } from '../game/state'
 import { runAISetup, runAITurn, runAITrade, runAIRobberMove, runAISelectPlayerToRob, runAIDrawOmen, runAIPlayOmen, evaluateTradeOffer } from '../game/ai'
+import { tradeWithBank } from '../game/bank'
 import { getTradeChatMessage } from '../game/tradeLogFlavor'
 import {
   canPlaceSettlement,
@@ -306,31 +307,10 @@ export function SettlersGamePage() {
         return
       }
       const trade = runAITrade(game, aiPlayerId)
-      if (trade) {
-        setGame(g => {
-          if (!g) return g
-          const idx = g.currentPlayerIndex
-          const p = g.players[idx]
-          if (!p || (p.resources[trade.give] ?? 0) < 4) return g
-          const baseRate = getTradeRate(g, aiPlayerId, trade.give)
-          const { rate: tradeRate, stateAfterTrade } = isOmensEnabled(g)
-            ? getEffectiveTradeRate(g, aiPlayerId, trade.give, baseRate)
-            : { rate: baseRate, stateAfterTrade: undefined }
-          if ((p.resources[trade.give] ?? 0) < tradeRate) return g
-          let next: GameState = {
-            ...g,
-            players: g.players.map((pl, i) => {
-              if (i !== idx) return pl
-              const res = { ...pl.resources }
-              res[trade.give] = Math.max(0, (res[trade.give] ?? 0) - tradeRate)
-              res[trade.get] = (res[trade.get] ?? 0) + 1
-              return { ...pl, resources: res }
-            }),
-          }
-          if (stateAfterTrade) next = { ...stateAfterTrade, players: next.players }
-          const playerName = next.players[aiPlayerId - 1]?.name ?? 'Player 2'
-          return appendGameLog(next, { type: 'resources', message: `${playerName}: ${trade.reason}` })
-        })
+      const traded = trade && tradeWithBank(game, aiPlayerId, trade.give, trade.get)
+      if (traded) {
+        const playerName = traded.players[aiPlayerId - 1]?.name ?? 'Player 2'
+        setGame(appendGameLog(traded, { type: 'resources', message: `${playerName}: ${trade.reason}` }))
         return
       }
       const decision = runAITurn(game, aiPlayerId)

@@ -29,6 +29,7 @@ import {
   runAITrade,
   runAITurn,
 } from './ai'
+import { tradeWithBank } from './bank'
 import { appendGameLog, applyRollOrderRoll, getFirstPlayerIndex, getNextPlayerIndex, getSetupOrderSequence, seatName } from './state'
 import type { GameState, PlayerId, Terrain } from './types'
 
@@ -179,12 +180,8 @@ function buildOrEndStep(state: GameState, id: PlayerId): GameState {
   if (card && card.cardId !== 'robbers_regret') return playOmenCard(state, id, card.cardId, card.targets)
 
   const trade = runAITrade(state, id)
-  const player = state.players[id - 1]
-  if (trade && (player.resources[trade.give] || 0) >= 4) {
-    player.resources[trade.give] -= 4
-    player.resources[trade.get] = (player.resources[trade.get] || 0) + 1
-    return state
-  }
+  const traded = trade && tradeWithBank(state, id, trade.give, trade.get)
+  if (traded) return traded
 
   const decision = runAITurn(state, id)
   if (decision.action === 'end') return endTurn(state)

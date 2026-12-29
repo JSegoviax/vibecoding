@@ -10,8 +10,8 @@ import {
   getMissingResourcesWithCost,
   getBuildCost,
   getPlayersOnHex,
-  getTradeRate,
 } from './logic'
+import { getBankRate } from './bank'
 import {
   isOmensEnabled,
   canDrawOmenCard,
@@ -123,19 +123,15 @@ export function runAITrade(state: GameState, aiPlayerId: PlayerId = DEFAULT_AI_P
       : getBuildCost(struct)
     const missing = getMissingResourcesWithCost(player, cost)
     for (const m of missing) {
-      // Check all resource types, using harbor rates if available
-      const giveOptions = RESOURCE_TYPES.filter(t => {
-        if (t === m.terrain) return false
-        const tradeRate = getTradeRate(state, aiPlayerId, t)
-        return (player.resources[t] || 0) >= tradeRate
+      const options = RESOURCE_TYPES.map(give => ({ give, rate: getBankRate(state, aiPlayerId, give) })).filter(({ give, rate }) => {
+        const have = player.resources[give] || 0
+        if (give === m.terrain || have < rate) return false
+        // With a harbor, only trade away cards this building doesn't need
+        return have >= 4 || have - rate >= (cost[give] ?? 0)
       })
-      if (giveOptions.length > 0) {
+      if (options.length > 0) {
         // Prefer resources with better trade rates (2:1 or 3:1 over 4:1)
-        const bestOption = giveOptions.sort((a, b) => {
-          const rateA = getTradeRate(state, aiPlayerId, a)
-          const rateB = getTradeRate(state, aiPlayerId, b)
-          return rateA - rateB // Lower is better (2 < 3 < 4)
-        })[0]
+        const bestOption = options.sort((a, b) => a.rate - b.rate)[0].give
         const reason = `Trading with the bank to get ${cap(m.terrain)} for a ${struct}.`
         return { give: bestOption, get: m.terrain, reason }
       }

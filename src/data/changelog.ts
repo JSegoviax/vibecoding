@@ -23,6 +23,8 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     date: '2026-12-29',
     dateLabel: 'Dec 29, 2026',
     items: [
+      'Omenstead harbors: Fixed a bug where a 2:1 harbor could show 3:1 because you also had a 3:1 harbor. You now always get your best rate, and the computer players use their harbors too. If an Omen card has changed your rate, the trade box says which one.',
+      'Omenstead solo: Fixed a bug where the game could stop for good on the turn of a computer player with a harbor.',
       'Dicemarch: Your border now stands out when you place or move troops. Bright edges show which of your lands touch someone else’s, arrows show where a rival can attack, and lands nobody can reach are darker.',
     ],
   },

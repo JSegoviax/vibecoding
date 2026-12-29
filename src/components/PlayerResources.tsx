@@ -461,6 +461,9 @@ export function PlayerResources({
                 </div>
                 {tradeFormOpen && onSetTradeGive && onSetTradeGet && tradeGive && tradeGet && (() => {
                   const tradeRate = getTradeRate && tradeGive !== 'desert' ? getTradeRate(tradeGive as 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore') : 4
+                  // An Omen card can change the rate; say so, or it looks like the harbor doesn't work
+                  const tradeOmen = activeOmensEffects.find(e => e.cardId === 'friendly_trade_caravan')
+                    ?? activeOmensEffects.find(e => e.cardId === 'poor_trade_season')
                   const showTradeMarket = (onOfferToTable && isActive) || (players.length >= 2 && isActive && phase === 'playing')
                   return (
                     <div style={{ padding: 12, borderRadius: 8, background: 'rgba(42,26,10,0.08)', border: '1px solid #D9BDA5' }}>
@@ -546,9 +549,9 @@ export function PlayerResources({
                       )}
                       <div style={{ fontSize: 13, marginBottom: 8, color: '#2A1A0A', fontWeight: 500 }}>
                         Bank: give {tradeRate} of one, get 1 of another:
-                        {tradeRate < 4 && (
+                        {(tradeOmen || tradeRate < 4) && (
                           <span style={{ marginLeft: 6, color: '#B45309', fontSize: 11 }}>
-                            (Harbor rate: {tradeRate}:1)
+                            {tradeOmen ? `(${getOmenCardName(tradeOmen.cardId)} card: ${tradeRate}:1)` : `(Harbor rate: ${tradeRate}:1)`}
                           </span>
                         )}
                       </div>
