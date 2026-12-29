@@ -91,3 +91,9 @@
   color: inherit;
   text-decoration: underline;
 }
+/* On a phone, Omenstead's Game Guide button floats over the bottom corner */
+@media (max-width: 768px) {
+  body:has(.game-guide-btn:not(.game-guide-btn--inline)) .site-footer {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
