@@ -13,9 +13,21 @@ import type { GameState } from '../game/types'
 /** A saved game and its version: `updated_at` in microseconds */
 export type SavedGame = { state: GameState; version: number }
 
+export type SaveOptions = {
+  /** Keep it off the screen until it is safely saved */
+  quiet?: boolean
+  /**
+   * Another save came first: make this move again on the newer game, or null when it no longer counts.
+   * `base` is the saved game that the move was made from.
+   */
+  again?: (newest: GameState, base: GameState) => GameState | null
+  /** What to tell the player when the move no longer counts; null for nothing */
+  lateMessage?: string | null
+}
+
 export type GameSync = {
-  /** Save the next state. `quiet` keeps it off the screen until it is safely saved. */
-  save: (next: GameState, options?: { quiet?: boolean }) => void
+  /** Save the next state */
+  save: (next: GameState, options?: SaveOptions) => void
   /** Look for a newer game now */
   check: () => void
   stop: () => void
@@ -29,7 +41,7 @@ type Handlers = {
   /** Whether the connection is down */
   onOffline: (offline: boolean) => void
   /** A move of mine came too late and was dropped; the newer game follows in onGame */
-  onRefused: () => void
+  onRefused: (message?: string | null) => void
 }
 
 const LIVE_CHECK_MS = 12000
@@ -63,7 +75,7 @@ const hasWinner = (state: GameState) => state.players.some(p => p.victoryPoints 
 export function startGameSync(gameId: string, first: SavedGame, handlers: Handlers): GameSync {
   let saved = first
   /** Newest state made here that isn't saved yet */
-  let waiting: { state: GameState; quiet: boolean } | null = null
+  let waiting: ({ state: GameState } & SaveOptions) | null = null
   let sending = false
   let retries = 0
   let live = false
@@ -141,10 +153,18 @@ export function startGameSync(gameId: string, first: SavedGame, handlers: Handle
       saved = newest
       if (!more) handlers.onGame(newest.state, 'me')
     } else {
-      const mine = !move.quiet
-      waiting = null
-      take(newest, 'others')
-      if (mine) handlers.onRefused()
+      const { quiet, again, lateMessage } = waiting ?? move
+      const redone = again?.(newest.state, saved.state) ?? null
+      if (redone) {
+        saved = newest
+        remember(newest.version)
+        waiting = { state: redone, quiet, again, lateMessage }
+        if (!quiet) handlers.onGame(redone, 'me')
+      } else {
+        waiting = null
+        take(newest, 'others')
+        if (!quiet) handlers.onRefused(lateMessage)
+      }
     }
     if (waiting) send()
     else handlers.onSaving(false)
@@ -207,10 +227,10 @@ export function startGameSync(gameId: string, first: SavedGame, handlers: Handle
   checkTimer = setTimeout(check, NO_LIVE_CHECK_MS)
 
   return {
-    save(next, { quiet = false } = {}) {
+    save(next, options = {}) {
       if (stopped) return
-      waiting = { state: next, quiet }
-      if (!quiet) handlers.onGame(next, 'me')
+      waiting = { state: next, ...options }
+      if (!options.quiet) handlers.onGame(next, 'me')
       handlers.onSaving(true)
       send()
     },

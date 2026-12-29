@@ -56,7 +56,7 @@ export function HowToPlayPage() {
           <ol style={{ ...ulStyle, listStyle: 'decimal' }}>
             <li><strong>Roll the dice.</strong> All players with a settlement or city on a hex matching the number receive resources (1 per settlement, 2 per city).</li>
             <li>If you roll a <strong>7</strong>, move the robber to a new hex and optionally steal one resource from a player with a structure on that hex. No resources are distributed that turn.</li>
-            <li><strong>Build and/or trade</strong> (optional). Spend resources to build roads, settlements, or cities, trade with the bank (4 of one resource for 1 of another), or offer a trade to the computer players in a solo game.</li>
+            <li><strong>Build and/or trade</strong> (optional). Spend resources to build roads, settlements, or cities, trade with the bank (4 of one resource for 1 of another), or offer the other players a trade.</li>
             <li>Click <strong>End turn</strong> when done.</li>
           </ol>
         </section>
@@ -76,7 +76,10 @@ export function HowToPlayPage() {
             Trade with the bank at 4:1 by default. If you have a settlement or city at a harbor (shown along the coast), you get that harbor&apos;s rate: 3:1 for any resource, or 2:1 for the one resource shown on it.
           </p>
           <p style={{ ...pStyle, marginTop: 8 }}>
-            In a solo game you can also offer 1 resource for 1 of another to the whole table. Each computer player decides for itself, and tells you why if it says no. None of them will trade with you once you have 8 victory points.
+            On your turn you can also offer the other players a trade, in solo and online games: pick any mix of cards to give and any mix to get, like 2 Ore and 1 Wheat for 1 Brick. Everyone says yes or no, and you pick who to trade with. Each side has to give something, and you can&apos;t swap a resource for itself.
+          </p>
+          <p style={{ ...pStyle, marginTop: 8 }}>
+            Computer players say yes when the whole trade leaves them better off, and tell you why if not. A card they need for their next building counts most, and spare cards count least. They never give more than 2 cards for each one they get, and they ask for more when your trade would finish a settlement or city. None of them will trade with you once you have 8 victory points.
           </p>
         </section>
 

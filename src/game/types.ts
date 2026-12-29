@@ -1,3 +1,5 @@
+import type { Bundle } from './trade'
+
 export type Terrain = 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore' | 'desert'
 
 export type PlayerId = 1 | 2 | 3 | 4
@@ -36,6 +38,21 @@ export interface Edge {
   v1: VertexId
   v2: VertexId
   road?: PlayerId
+}
+
+/** A yes or no to an offer. Computer players also say why. */
+export interface TableAnswer {
+  yes: boolean
+  message?: string
+}
+
+/** An offer to the whole table, from the player whose turn it is */
+export interface TableOffer {
+  id: string
+  from: PlayerId
+  give: Bundle
+  get: Bundle
+  answers: Partial<Record<PlayerId, TableAnswer>>
 }
 
 export type GamePhase = 'roll_order' | 'setup' | 'playing' | 'ended'
@@ -112,6 +129,10 @@ export interface GameState {
   robberPending?: boolean
   /** Last robbery: who robbed whom and what resource (for per-viewer message/color) */
   lastRobbery: { robbingPlayerId: PlayerId; targetPlayerId: PlayerId; resource: Terrain | null } | null
+  /** The trade offer on the table, until it is taken up, taken back or the turn ends */
+  tableOffer?: TableOffer | null
+  /** The last trade between players, for the message about it */
+  lastTrade?: { id: string; from: PlayerId; to: PlayerId; give: Bundle; get: Bundle } | null
   /** Player ID who currently has the longest road (minimum 5 roads) */
   longestRoadPlayerId: PlayerId | null
   /** Oregon's Omens: player ID who holds the Omen Hand award (5+ cards purchased); only when Omens enabled */

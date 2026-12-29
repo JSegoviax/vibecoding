@@ -92,7 +92,7 @@ function pay(state: GameState, id: PlayerId, cost: Partial<Record<Terrain, numbe
 /** Hand the turn to the next player in the order that was rolled */
 export function endTurn(state: GameState): GameState {
   const nextIndex = getNextPlayerIndex(state)
-  let next: GameState = { ...state, currentPlayerIndex: nextIndex, lastDice: null, lastResourceFlash: null, robberPending: false }
+  let next: GameState = { ...state, currentPlayerIndex: nextIndex, lastDice: null, lastResourceFlash: null, robberPending: false, tableOffer: null }
   if (isOmensEnabled(next)) next = resetPlayerOmensFlagsForNewTurn(next, nextIndex)
   return appendGameLog(next, { type: 'turn', message: `Turn: Player ${nextIndex + 1}'s turn` })
 }
@@ -155,6 +155,8 @@ export const noEvents = {
   lastOmenDebuffDrawn: null,
   lastOmenBuffPlayed: null,
   lastPantryNegation: null,
+  lastTrade: null,
+  tableOffer: null,
 } satisfies Partial<GameState>
 
 function robberStep(state: GameState, id: PlayerId): GameState {

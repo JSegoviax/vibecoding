@@ -5,6 +5,7 @@ import { trackEvent } from '../utils/analytics'
 import { HexBoard } from './HexBoard'
 import { ZoomableBoard } from './ZoomableBoard'
 import { PlayerResources } from './PlayerResources'
+import { TradeOfferCard } from './TradeMarket'
 import { VictoryPointTracker } from './VictoryPointTracker'
 import { GameHistory } from './GameHistory'
 import { GameGuide } from './GameGuide'
@@ -65,6 +66,9 @@ import {
   withSeats,
 } from '../game/computerTurn'
 import { appendGameLog, applyRollOrderRoll } from '../game/state'
+import { answerOffer, closeOffer, describeTrade, finishOffer, getOpenOffer, keepMoveAfterAnswers, makeOffer, offerAnswers, repeatAnswer } from '../game/tableOffer'
+import { holdsBundle } from '../game/trade'
+import type { Bundle } from '../game/trade'
 import type { GameState, PlayerId } from '../game/types'
 import { TERRAIN_LABELS } from '../game/terrain'
 
@@ -95,8 +99,8 @@ function getRobberMode(state: GameState, myPlayerIndex: number): RobberMode {
   return { moving: mine, newHexId: null, playersToRob: new Set() }
 }
 
-type GameEvents = Pick<GameState, 'lastRobbery' | 'lastOmenDebuffDrawn' | 'lastOmenBuffPlayed' | 'lastPantryNegation'>
-const EVENT_KEYS = ['lastRobbery', 'lastOmenDebuffDrawn', 'lastOmenBuffPlayed', 'lastPantryNegation'] as const
+type GameEvents = Pick<GameState, 'lastRobbery' | 'lastOmenDebuffDrawn' | 'lastOmenBuffPlayed' | 'lastPantryNegation' | 'lastTrade'>
+const EVENT_KEYS = ['lastRobbery', 'lastOmenDebuffDrawn', 'lastOmenBuffPlayed', 'lastPantryNegation', 'lastTrade'] as const
 
 export function MultiplayerGame({ gameId, myPlayerIndex, initialState, initialVersion, humanSeats }: Props) {
   const [savedGame, setGame] = useState<GameState>(() => normalizeState(initialState))
@@ -133,8 +137,8 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState, initialVe
       },
       onSaving: setSaving,
       onOffline: setOffline,
-      onRefused: () => {
-        setErrorMessage('That move came too late, because the game had already moved on. This is where it is now.')
+      onRefused: message => {
+        if (message !== null) setErrorMessage(message ?? 'That move came too late, because the game had already moved on. This is where it is now.')
         setBuildMode(null)
         setTradeFormOpen(false)
         setDiceRolling(null)
@@ -151,7 +155,12 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState, initialVe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId])
 
-  const sendStateUpdate = (nextState: GameState) => syncRef.current?.save(nextState)
+  const sendStateUpdate = (nextState: GameState) => {
+    // Cards that are spent can't be on offer any more
+    const next = getOpenOffer(nextState) ? nextState : closeOffer(nextState)
+    // Other people can answer an offer at any moment, and that must not undo a move made meanwhile
+    syncRef.current?.save(next, { again: (newest, base) => keepMoveAfterAnswers(next, base, newest) })
+  }
 
   // —— The computer's seats ——
   // One browser plays them: the first person's. If no step comes from there, the next person's browser
@@ -473,6 +482,43 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState, initialVe
     sendStateUpdate({ ...withLog, lastDice: [dice1, dice2] as [number, number] })
   }
 
+  // —— Trades with the other players ——
+  const openOffer = isPlaying ? getOpenOffer(game) : null
+  const me = isSpectator ? undefined : game.players[myPlayerIndex]
+
+  const handleOffer = (give: Bundle, get: Bundle) => {
+    const next = isMyTurn ? makeOffer(game, playerId as PlayerId, give, get) : null
+    if (next) sendStateUpdate(next)
+    setErrorMessage(null)
+  }
+
+  const handleTradeWith = (partner: PlayerId) => {
+    if (!isMyTurn || !openOffer) return
+    const next = finishOffer(game, openOffer.id, partner)
+    if (!next) {
+      setErrorMessage('That trade is no longer possible.')
+      sendStateUpdate(closeOffer(game))
+      return
+    }
+    sendStateUpdate(next)
+    setTradeFormOpen(false)
+    setErrorMessage(null)
+  }
+
+  const handleTakeBack = () => {
+    if (isMyTurn) sendStateUpdate(closeOffer(game))
+  }
+
+  const handleAnswer = (yes: boolean) => {
+    if (!openOffer || !me) return
+    const next = answerOffer(game, openOffer.id, me.id, yes)
+    if (!next) return
+    syncRef.current?.save(next, {
+      again: newest => repeatAnswer(newest, openOffer.id, me.id, yes),
+      lateMessage: yes ? 'That offer is closed.' : null,
+    })
+  }
+
   const handleTrade = (give: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore', get: 'wood' | 'brick' | 'sheep' | 'wheat' | 'ore') => {
     if (!isMyTurn) return
     const p = game.players[game.currentPlayerIndex]
@@ -567,6 +613,14 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState, initialVe
       })()
     : (events.lastPantryNegation && events.lastPantryNegation.playerId === viewerId)
     ? { text: `Well-Stocked Pantry negated ${getOmenCardName(events.lastPantryNegation.negatedCardId)} — no resources lost.`, style: { background: 'rgba(220, 252, 231, 1)', border: '1px solid rgba(22, 163, 74, 0.6)', color: '#14532d' }, onDismiss: () => dismissEvent('lastPantryNegation') }
+    : events.lastTrade && !errorMessage
+    ? {
+        text: describeTrade(game, events.lastTrade, isSpectator ? null : viewerId),
+        style: !isSpectator && (events.lastTrade.from === viewerId || events.lastTrade.to === viewerId)
+          ? { background: 'rgba(220, 252, 231, 1)', border: '1px solid rgba(22, 163, 74, 0.6)', color: '#14532d' }
+          : { background: '#FFFBF0', border: '1px solid rgba(42,26,10,0.2)', color: '#2A1A0A' },
+        onDismiss: () => dismissEvent('lastTrade'),
+      }
     : (events.lastRobbery || errorMessage)
     ? (() => {
         const r = events.lastRobbery
@@ -735,6 +789,17 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState, initialVe
         </div>
       )}
 
+      {openOffer && me && openOffer.from !== me.id && (
+        <TradeOfferCard
+          key={openOffer.id}
+          from={currentPlayer?.name ?? `Player ${openOffer.from}`}
+          offer={openOffer}
+          answer={openOffer.answers[me.id] ?? null}
+          canAccept={holdsBundle(me, openOffer.get)}
+          onAnswer={handleAnswer}
+        />
+      )}
+
       <div className="game-layout-wrapper" style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         <div className="game-layout" style={{ display: 'flex', gap: 24, alignItems: 'stretch', flex: 1, minHeight: 0 }}>
         <ZoomableBoard
@@ -835,6 +900,18 @@ export function MultiplayerGame({ gameId, myPlayerIndex, initialState, initialVe
             onSetTradeGet={setTradeGet}
             onTrade={handleTrade}
             onSetErrorMessage={setErrorMessage}
+            tableTrade={
+              isPlaying && isMyTurn
+                ? {
+                    offer: openOffer,
+                    answers: openOffer ? offerAnswers(game, openOffer) : [],
+                    blocked: inRobberFlow || game.robberPending ? 'Move the robber first.' : null,
+                    onOffer: handleOffer,
+                    onTradeWith: handleTradeWith,
+                    onTakeBack: handleTakeBack,
+                  }
+                : undefined
+            }
             canAfford={
               isOmensEnabled(game)
                 ? (p, s) => canAffordWithCost(p, getEffectiveBuildCost(game, playerId as PlayerId, s))
