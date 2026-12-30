@@ -24,6 +24,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     dateLabel: 'Dec 29, 2026',
     items: [
       'New game: California Tycoon, a property trading game around California against two computer rivals. There is a new Boomtown match every day, the same one for everyone, plus Classic, where the last one standing wins.',
+      'Privacy: There is now a page that says what the site collects and who can see it. In Europe and the UK, Google Analytics stays off unless you say yes. Anywhere else, you can turn it off with Cookie choice at the bottom of any page.',
       'Omenstead trades: You can now give and ask for several cards in one trade, in any mix. Computer players weigh the whole trade before they answer.',
       'Omenstead online: You can now trade with the other players. Make an offer on your turn, everyone says yes or no, and you pick who to trade with.',
       'Omenstead map: Zooming in no longer stretches the page. You can now drag the zoomed map in every direction, also from the middle of the board, and the zoom buttons stay in place.',

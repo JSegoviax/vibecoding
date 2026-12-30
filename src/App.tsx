@@ -3,7 +3,9 @@ import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from '
 import { HomePage } from './pages/HomePage'
 import { GamesIndexPage } from './pages/GamesIndexPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { CookieChoice } from './components/CookieChoice'
 import { RouteHead } from './components/RouteHead'
+import { SiteFooter } from './components/SiteFooter'
 import { DICEMARCH_MATCH_PATH, DICEMARCH_PATH, FORMER_GAME_PATH, OMENSTEAD_PATH, TYCOON_PATH } from './config/games'
 
 const SettlersGamePage = lazy(() =>
@@ -46,6 +48,9 @@ const AboutPage = lazy(() =>
 )
 const ChangelogPage = lazy(() =>
   import('./pages/ChangelogPage').then((m) => ({ default: m.ChangelogPage }))
+)
+const PrivacyPage = lazy(() =>
+  import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage }))
 )
 
 const fallback = (
@@ -213,12 +218,22 @@ export function AppRoutes() {
             </Suspense>
           }
         />
+        <Route
+          path="/privacy"
+          element={
+            <Suspense fallback={fallback}>
+              <PrivacyPage />
+            </Suspense>
+          }
+        />
         {/* Links from before the rename. vercel.json also redirects them, so this covers local runs. */}
         <Route path={`${FORMER_GAME_PATH}/*`} element={<RedirectFormerPath />} />
         {/* Backward compat: /game/:id → /games/omenstead/game/:id */}
         <Route path="/game/:gameId" element={<RedirectLegacyGame />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      <SiteFooter />
+      <CookieChoice />
       {/* After Routes, so its title wins over the ones pages set for themselves on arrival */}
       <RouteHead />
     </>

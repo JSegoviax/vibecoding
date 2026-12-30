@@ -9,6 +9,7 @@
 import { getShelf, homeDescription } from './shelf'
 import { LATEST_CHANGELOG_DATE } from '../data/changelog'
 import { DICEMARCH_MATCH_PATH, DICEMARCH_PATH, FORMER_GAME_NAME, FORMER_SITE_NAME, OMENSTEAD_PATH, SITE_NAME, TYCOON_PATH } from './games'
+import { PRIVACY_DATE } from './privacy'
 
 export const SITE_URL = 'https://boredknightly.com'
 
@@ -220,6 +221,13 @@ export const PAGES: PageSeo[] = [
     title: 'Changelog: What Is New on Boredknightly',
     description: 'Updates to the games on Boredknightly by date: new games, features, rule changes, art and fixes.',
     lastmod: LATEST_CHANGELOG_DATE,
+  },
+  {
+    path: '/privacy',
+    title: 'Privacy | Boredknightly',
+    description:
+      'What Boredknightly collects, who can see the name you type in an online game, how long games are kept, and how to change your cookie choice.',
+    lastmod: PRIVACY_DATE.iso,
   },
 ]
 

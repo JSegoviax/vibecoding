@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { CookieChoiceButton } from '../components/CookieChoice'
 import { SITE_NAME } from '../config/games'
 import { getShelf, type ShelfGame } from '../config/shelf'
 import { LATEST_CHANGELOG_LABEL } from '../data/changelog'
@@ -145,6 +146,8 @@ export function HomePage() {
           <Link to="/faq">FAQ</Link>
           <Link to="/about">About</Link>
           <Link to="/changelog">What’s new: {LATEST_CHANGELOG_LABEL}</Link>
+          <Link to="/privacy">Privacy</Link>
+          <CookieChoiceButton />
         </nav>
       </footer>
     </div>
