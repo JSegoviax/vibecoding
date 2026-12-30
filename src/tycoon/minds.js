@@ -39,6 +39,8 @@ export const portfolio = (s, seat) => {
 // Nobody hands over more than this many times the price of what they get, however much they want it.
 const DEAREST = 2;
 const listed = (s, lots) => lots.reduce((n, i) => n + priceOf(s, i), 0);
+// Which of these lots would finish a whole district for one side.
+export const finishing = (s, lots, seat) => lots.filter((i) => SPACES[i].kind === 'hood' && inDistrict[SPACES[i].d].every((x) => s.owner[x] === seat || lots.includes(x)));
 const mostCash = (s, give, get) => DEAREST * listed(s, get) - listed(s, give);
 // What a trade is worth to one side, in dollars, and why.
 export function dealGain(s, d, seat, spite = 0.35) {
@@ -80,8 +82,10 @@ function bestDeal(s, seat, st) {
       if (!fairDeal(s, d0)) continue;
       const them = dealGain(s, d0, to, 0.35).gain;
       const ask = (s.nudge || 40) - them;   // cash that leaves the other side a little better off
-      const cash = Math.max(-s.cash[to] + 100, -Math.floor(Math.max(0, mostCash(s, [g], give)) / 10) * 10, Math.ceil(ask / 10) * 10);
-      const d = { ...d0, cash };
+      // Ask for cash on top only up to the gap in today's prices, unless what you hand over finishes their district.
+      const gap = finishing(s, give, to).length ? mostCash(s, [g], give) : listed(s, give) - priceOf(s, g);
+      const cash = Math.max(-s.cash[to] + 100, -Math.floor(Math.max(0, Math.min(gap, mostCash(s, [g], give))) / 10) * 10, Math.ceil(ask / 10) * 10);
+      const d = { ...d0, cash: cash || 0 };
       if (cash > s.cash[seat] - 60 || !fairDeal(s, d)) continue;
       const me = dealGain(s, d, seat, st.spite).gain;
       if (me > st.margin && dealGain(s, d, to, 0.35).gain > 20 && (!best || me > best.me)) best = { d, me };
