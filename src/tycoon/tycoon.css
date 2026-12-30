@@ -222,7 +222,7 @@
   .ct .side span { display: flex; flex: 1; align-items: baseline; }
   .ct .side .who { display: block; font-size: 14px; font-weight: 600; }
   .ct .side b { font-size: 15px; margin-left: auto; }
-  .ct .side small { width: 82px; text-align: right; }
+  .ct .side small { width: 90px; flex: none; text-align: right; }
   .ct .side em { right: auto; left: 74px; top: 4px; font-size: 13px; }
   .ct .panel { grid-row: 3; padding: 11px 12px 12px; gap: 9px; border-radius: 15px; }
   .ct .say { font-size: 15px; min-height: 40px; }
