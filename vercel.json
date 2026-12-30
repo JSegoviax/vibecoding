@@ -6,6 +6,12 @@
     { "source": "/games/settlers-of-oregon/:path*", "destination": "/games/omenstead/:path*", "permanent": true }
   ],
   "rewrites": [
+    {
+      "source": "/cookie-rule",
+      "has": [{ "type": "header", "key": "x-vercel-ip-country", "value": "(?!AT|BE|BG|HR|CY|CZ|DK|EE|FI|FR|DE|GR|HU|IE|IT|LV|LT|LU|MT|NL|PL|PT|RO|SK|SI|ES|SE|AX|GF|GP|MF|MQ|RE|YT|IS|LI|NO|GB|CH|EU|XX)[A-Z]{2}" }],
+      "destination": "/cookies/count.json"
+    },
+    { "source": "/cookie-rule", "destination": "/cookies/ask.json" },
     { "source": "/games/dicemarch/match", "destination": "/dicemarch-match" },
     { "source": "/games/dicemarch/match/:code", "destination": "/dicemarch-match" },
     { "source": "/games/:path*", "destination": "/app-shell" },

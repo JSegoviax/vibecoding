@@ -1,9 +1,13 @@
 /**
  * Google Analytics, and the visitor's say over it.
  *
- * Nothing from Google loads until a visitor says yes. The answer, either way, is kept in their
- * browser for six months and then asked again. The words for all of this are in
- * components/CookieChoice.tsx and pages/PrivacyPage.tsx, so change those along with this file.
+ * In Europe (the EEA, the UK and Switzerland) nothing from Google loads until a visitor says yes,
+ * and we ask again after six months. Everywhere else it loads by itself until they say no.
+ * vercel.json tells the two apart by country: /cookie-rule gives one of the small files in
+ * public/cookies. If that fails in any way, we ask.
+ *
+ * The words for all of this are in components/CookieChoice.tsx and pages/PrivacyPage.tsx, so
+ * change those along with this file.
  */
 
 declare global {
@@ -17,17 +21,29 @@ export const MEASUREMENT_ID = 'G-T0J4BJWZSK'
 export const CHOICE_KEY = 'boredknightly:analytics'
 export const CHOICE_DAYS = 182
 
+export const RULE_PATH = '/cookie-rule'
+/** Longer than this without word of the country, and we ask */
+const PATIENCE_MS = 4000
+
 const DAY_MS = 24 * 60 * 60 * 1000
 /** Google's own off switch */
 const OFF_SWITCH = `ga-disable-${MEASUREMENT_ID}`
 
 export type Answer = 'yes' | 'no'
-/** `answer` is null until the visitor picks. `open` is whether the question is on screen. */
-export type Choice = { answer: Answer | null; open: boolean }
+export type Choice = {
+  /** Whether Google Analytics is running */
+  on: boolean
+  /** Whether the question is on screen */
+  open: boolean
+  /** Whether the visitor brought the question up themselves */
+  reopened: boolean
+}
 
-const UNKNOWN: Choice = { answer: null, open: false }
+const UNKNOWN: Choice = { on: false, open: false, reopened: false }
 let choice = UNKNOWN
 let scriptAdded = false
+/** What happened before we knew whether to count it. Null once we know. */
+let early: Parameters<typeof trackEvent>[] | null = []
 const listeners = new Set<() => void>()
 
 const set = (next: Choice) => {
@@ -45,13 +61,27 @@ export const onChoice = (listener: () => void) => {
   }
 }
 
-function readAnswer(): Answer | null {
+function readAnswer(): { answer: Answer; old: boolean } | null {
   try {
     const saved = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? 'null') as { answer?: unknown; at?: unknown } | null
     if (!saved || (saved.answer !== 'yes' && saved.answer !== 'no') || typeof saved.at !== 'number') return null
-    return Date.now() - saved.at < CHOICE_DAYS * DAY_MS ? saved.answer : null
+    return { answer: saved.answer, old: Date.now() - saved.at >= CHOICE_DAYS * DAY_MS }
   } catch {
     return null
+  }
+}
+
+/** Whether visitors from this one's country are asked first. The country itself never reaches the page. */
+async function mustAsk(): Promise<boolean> {
+  const stop = new AbortController()
+  const clock = setTimeout(() => stop.abort(), PATIENCE_MS)
+  try {
+    const reply = await fetch(RULE_PATH, { cache: 'no-store', signal: stop.signal })
+    return ((await reply.json()) as { ask?: unknown }).ask !== false
+  } catch {
+    return true
+  } finally {
+    clearTimeout(clock)
   }
 }
 
@@ -79,7 +109,7 @@ function turnOn() {
     return
   }
   scriptAdded = true
-  // Counting visits is all they said yes to
+  // Counting visits is all we use it for
   gtag('consent', 'default', {
     analytics_storage: 'granted',
     ad_storage: 'denied',
@@ -106,12 +136,29 @@ function turnOff() {
 }
 
 /** Run once when a page loads */
-export function startAnalytics() {
-  const answer = readAnswer()
-  if (answer === 'yes') turnOn()
+export async function startAnalytics() {
+  const saved = readAnswer()
+  if (saved && !saved.old) return settle(saved.answer === 'yes')
+  const ask = await mustAsk()
+  // They opened the question and answered it while we were finding out
+  if (!early) return
+  if (ask) {
+    settle(false)
+    set({ ...choice, open: true })
+  } else {
+    // A no doesn't run out where we wouldn't ask again
+    settle(saved?.answer !== 'no')
+  }
+}
+
+function settle(on: boolean) {
+  const waiting = early ?? []
+  early = null
+  if (on) turnOn()
   // Also clears cookies from before the site asked, and from a yes that has run out
   else turnOff()
-  set({ answer, open: answer === null })
+  if (on) waiting.forEach((event) => trackEvent(...event))
+  set({ ...choice, on })
 }
 
 export function answerCookies(answer: Answer) {
@@ -120,16 +167,16 @@ export function answerCookies(answer: Answer) {
   } catch {
     // The browser isn't saving, so the answer lasts until the page closes
   }
-  if (answer === 'yes') turnOn()
-  else turnOff()
-  set({ answer, open: false })
+  settle(answer === 'yes')
+  set({ ...choice, open: false, reopened: false })
 }
 
 export function askCookiesAgain() {
-  set({ ...choice, open: true })
+  set({ ...choice, open: true, reopened: true })
 }
 
-/** Counts something that happened in a game. Does nothing unless the visitor said yes. */
+/** Counts something that happened in a game, unless Analytics is off. */
 export const trackEvent = (action: string, category: string, label?: string, value?: number) => {
-  window.gtag?.('event', action, { event_category: category, event_label: label, value })
+  if (early) early.push([action, category, label, value])
+  else window.gtag?.('event', action, { event_category: category, event_label: label, value })
 }

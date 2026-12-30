@@ -20,7 +20,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 /** Every line here describes something the site really does. When that changes, change this page too. */
 export function PrivacyPage() {
-  const { answer } = useCookieChoice()
+  const { on } = useCookieChoice()
 
   // Arriving from a link at the bottom of another page would otherwise start at the bottom
   useEffect(() => {
@@ -40,7 +40,7 @@ export function PrivacyPage() {
           <ul style={list}>
             <li>You don’t need an account, and we never ask for your email. There are no ads, and we don’t sell your information.</li>
             <li>If you type a name in an online game, other people can see it. Use a made-up one.</li>
-            <li>Google Analytics counts your visit only if you say yes.</li>
+            <li>Google Analytics counts visits. In Europe and the UK we ask you first, and anyone can turn it off.</li>
             <li>Solo games, streaks and badges stay in your browser.</li>
           </ul>
         </Section>
@@ -57,11 +57,16 @@ export function PrivacyPage() {
             never sent to us.
           </p>
           <p style={text}>
-            <strong>Visit counts, if you say yes.</strong> Google Analytics then sets two cookies, _ga and one that
-            starts with _ga_, to tell visits apart. They last up to six months after your latest visit. Google gets the
-            address of each page you open, including the link to an online game, the page that sent you here, your type
-            of browser and device, your rough location, and things you do in a game, like starting, rolling and winning. It doesn’t get the name you
-            type. Your IP address reaches Google too, and Google says that Analytics doesn’t log or store it. We’ve
+            <strong>Visit counts.</strong> Google Analytics shows us how many people visit and what they play. In the
+            European Economic Area, the UK and Switzerland it runs only if you say yes. Anywhere else it runs until you{' '}
+            <CookieChoiceButton>turn it off</CookieChoiceButton>. We tell where you are by the country your IP address
+            points to, and if we can’t tell, we ask.
+          </p>
+          <p style={text}>
+            When it’s on, it sets two cookies, _ga and one that starts with _ga_, to tell visits apart. They last up to
+            six months after your latest visit. Google gets the address of each page you open, including the link to an
+            online game, the page that sent you here, your type of browser and device, your rough location, and things
+            you do in a game, like starting, rolling and winning. It doesn’t get the name you type. Your IP address reaches Google too, and Google says that Analytics doesn’t log or store it. We’ve
             turned off its advertising features. Read{' '}
             <a href="https://policies.google.com/technologies/partner-sites" style={link}>
               how Google uses information from sites that use its services
@@ -88,7 +93,7 @@ export function PrivacyPage() {
             <li><strong>Other people:</strong> the name you type and the games you play online, as described above.</li>
             <li><strong>Vercel:</strong> runs the site’s servers.</li>
             <li><strong>Supabase:</strong> runs the database for online games.</li>
-            <li><strong>Google:</strong> counts visits, only if you say yes.</li>
+            <li><strong>Google:</strong> counts visits when Analytics is on.</li>
           </ul>
           <p style={{ ...text, marginTop: 12 }}>
             We’d also hand over information if the law required it. These companies may handle it in the United States
@@ -114,9 +119,10 @@ export function PrivacyPage() {
 
         <Section title="Your choices">
           <p style={text}>
-            <strong>Cookies:</strong> Google Analytics is {answer === 'yes' ? 'on' : 'off'} in this browser right now.
+            <strong>Cookies:</strong> Google Analytics is {on ? 'on' : 'off'} in this browser right now.
             You can change that any time: <CookieChoiceButton>change my cookie choice</CookieChoiceButton>. Saying no
-            also deletes its cookies. We ask again after six months.
+            also deletes its cookies. If we asked you first, we ask again after six months. Otherwise your no stays
+            until you change it or clear this site’s data.
           </p>
           <p style={text}>
             <strong>Your name and games:</strong> leave the name blank or make one up. To see, change or delete
@@ -124,9 +130,9 @@ export function PrivacyPage() {
             it.
           </p>
           <p style={text}>
-            <strong>Do Not Track:</strong> Analytics stays off for everyone until they say yes, so the site doesn’t
-            respond to that browser setting separately. If you say yes, Google may also get information about you from
-            other sites that use its services.
+            <strong>Do Not Track:</strong> the site doesn’t respond to that browser setting, so use the cookie choice
+            instead. When Analytics is on, Google may also get information about you from other sites that use its
+            services.
           </p>
         </Section>
 

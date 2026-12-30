@@ -12,7 +12,7 @@ const app = (
   </StrictMode>
 )
 
-startAnalytics()
+void startAnalytics()
 
 // Pages in config/seo.ts arrive as finished HTML; everything else starts empty
 if (root.dataset.prerendered === normalizePath(window.location.pathname)) {

@@ -7,7 +7,7 @@ export const useCookieChoice = () => useSyncExternalStore(onChoice, getChoice, g
 
 /** The question at the bottom of the screen. It never blocks the page, and both answers look the same. */
 export function CookieChoice() {
-  const { answer, open } = useCookieChoice()
+  const { on, open, reopened } = useCookieChoice()
   const box = useRef<HTMLElement>(null)
   const cameFrom = useRef<HTMLElement | null>(null)
 
@@ -27,10 +27,10 @@ export function CookieChoice() {
 
   // Someone who opened it themselves is taken to it, and back again afterwards
   useEffect(() => {
-    if (!open || answer === null) return
+    if (!reopened) return
     cameFrom.current = document.activeElement as HTMLElement | null
     box.current?.focus()
-  }, [open])
+  }, [reopened])
 
   if (!open) return null
 
@@ -45,14 +45,15 @@ export function CookieChoice() {
       <div>
         <h2 id="cookie-choice-title">Can we count your visit?</h2>
         <p>
-          Google Analytics cookies show us which games people play. They stay off unless you say yes, and every game
-          works either way. <Link to="/privacy">Privacy</Link>
+          Google Analytics cookies show us which games people play.{' '}
+          {reopened ? 'Every game works either way.' : 'They stay off unless you say yes, and every game works either way.'}{' '}
+          <Link to="/privacy">Privacy</Link>
         </p>
-        {answer && <p className="cookie-choice-now">Right now they’re {answer === 'yes' ? 'on' : 'off'}.</p>}
+        {reopened && <p className="cookie-choice-now">Right now they’re {on ? 'on' : 'off'}.</p>}
       </div>
       <div className="cookie-choice-buttons">
         <button type="button" onClick={() => pick('no')}>
-          No, keep them off
+          {on ? 'No, turn them off' : 'No, keep them off'}
         </button>
         <button type="button" onClick={() => pick('yes')}>
           Yes, count me
