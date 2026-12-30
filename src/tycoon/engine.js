@@ -6,7 +6,7 @@ import { BLOCK, CLASSIC_NEWS, NEWS } from './cards.js';
 
 export const SEATS = 3, YOU = 0, BANK = -1;
 export const RULES = {
-  id: 'boom', v: 1, booms: true, top: 3, rounds: 24, cash: 1200, wait: [0, 60, 90], payday: 200, bail: 50, dealt: 2, detours: 3,
+  id: 'boom', v: 2, booms: true, top: 3, rounds: 24, cash: 1200, wait: [0, 60, 90], payday: 200, bail: 50, dealt: 2, detours: 3,
   hot: 5,                                   // dots that start a boom
   market: { slump: 0.6, steady: 1, boom: 1.5 },
   rentIn: { slump: 0.5, steady: 1, boom: 2 },

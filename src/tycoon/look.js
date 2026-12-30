@@ -187,7 +187,7 @@ export const piecesFor = (mine) => { const id = PIECES.some((p) => p.id === mine
 export function parkAt(i, seat, crowd, wide = false) {
   const [x, y, w, h] = placeOf(i), cx = x + w / 2, cy = y + h / 2, k = crowd.indexOf(seat), n = crowd.length;
   if (w === h) return [cx + (n > 1 ? (k - (n - 1) / 2) * 34 : 0), cy + 8 + (n > 1 ? (k - (n - 1) / 2) * 32 : 0)];
-  if (wide) { const o = (k - (n - 1) / 2) * 24; return h > w ? [cx + o * 0.5, y + 88 + o * 0.6] : [cx + 6 + o, y + h - 24 + o * 0.2]; }
+  if (wide) { const o = (k - (n - 1) / 2) * 24; return h > w ? [cx + o, y + h - 25 + o * 0.12] : [cx + 2 + o, y + h - 20 + o * 0.12]; }   // low, so the name stays readable
   const off = n > 1 ? (k - (n - 1) / 2) * 30 : 0;
   return h > w ? [cx, y + 46 + (n > 1 ? off * 0.9 + 8 : 0)] : [x + 44 + (n > 1 ? off * 0.8 + 8 : 0), cy + (n > 1 ? off * 0.45 : 0)];
 }
@@ -242,7 +242,7 @@ export function makeBoard(host, wide = () => false) {
   const tiles = SPACES.map((_, i) => $(`[data-tile="${i}"]`)), towns = DISTRICTS.map((_, d) => $(`[data-town="${d}"]`)), cars = [0, 1, 2].map((k) => $(`[data-car="${k}"]`)), hits = SPACES.map((_, i) => $(`[data-space="${i}"]`));
   let at = [0, 0, 0], gone = [];
   // Along the bottom everyone drives left, so the pieces turn to face that way.
-  const park = () => at.forEach((i, k) => { const crowd = [0, 1, 2].filter((x) => at[x] === i && !gone.includes(x)), [x, y] = parkAt(i, k, crowd.length ? crowd : [k], wide()); cars[k].style.transform = `translate(${f1(x)}px,${f1(y)}px)${i <= 10 ? ' scale(-1,1)' : ''}`; cars[k].style.display = gone.includes(k) ? 'none' : ''; });
+  const park = () => at.forEach((i, k) => { const crowd = [0, 1, 2].filter((x) => at[x] === i && !gone.includes(x)), [x, y] = parkAt(i, k, crowd.length ? crowd : [k], wide()), size = wide() && i % 10 ? 0.78 : 1; cars[k].style.transform = `translate(${f1(x)}px,${f1(y)}px)${i <= 10 ? ` scale(${-size},${size})` : ` scale(${size})`}`; cars[k].style.display = gone.includes(k) ? 'none' : ''; });
   return {
     svg,
     draw(s, { marks = [], dots = [], dice = null, label = (i) => SPACES[i].name } = {}) {

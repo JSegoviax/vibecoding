@@ -9,7 +9,8 @@ import { makeSound } from '../daily/sound.js';
 import { BURGERS, DISTRICTS, DRAWS, inDistrict, SPACES } from './board.js';
 import { BLOCK, CLASSIC_NEWS, NEWS } from './cards.js';
 import { act, actor, BANK, bare, buildCost, canBuild, fairDeal, half, hasSet, isClassic, liftCost, lotsOf, lowestBid, popSides, priceOf, rentParts, rentOf, round5, valueOf, ways, worthOf, YOU } from './engine.js';
-import { dealGain, STYLES, think } from './minds.js';
+import { dealGain, finishing, STYLES, think } from './minds.js';
+import { agree, pitch } from './talk.js';
 import * as G from './game.js';
 import * as L from './look.js';
 import { boomStrip, firstRules, listHtml, rulesFor, usd } from './rules.js';
@@ -296,16 +297,6 @@ export function start(root, opts = {}) {
     if (yes(d.cash)) return { ok: true, best, text: `${NAMES[d.to]} would say yes.` };
     return { ok: false, best, text: best === null ? `${NAMES[d.to]} won’t do this one, even for all your cash.` : `${NAMES[d.to]} wants ${usd(best - d.cash)} more.` };
   }
-  // Why somebody wants what they'd get.
-  function reason(d, k) {
-    const gets = k === d.from ? d.get : d.give, own = (i) => s.owner[i] === k || gets.includes(i);
-    for (const i of gets) {
-      const sp = SPACES[i];
-      if (sp.kind === 'hood') { const mates = inDistrict[sp.d].filter((x) => x !== i && s.owner[x] === k); if (inDistrict[sp.d].every(own)) return `It would give me all of ${DISTRICTS[sp.d].name}.`; if (mates.length) return `${placeName(i)} goes with my ${placeName(mates[0])}.`; }
-      if (sp.kind === 'burger') return `That would be ${plural(BURGERS.filter(own).length, 'burger stand')} for me.`;
-    }
-    return 'I could use the cash.';
-  }
   const locked = (i) => s.built[i] > 0 || (SPACES[i].kind === 'hood' && inDistrict[SPACES[i].d].some((x) => s.built[x]));
   function openTrade(to, get = [], give = [], cash = 0, back = false) {
     const who = to !== undefined && !s.out.includes(to) ? to : [1, 2].find((k) => !s.out.includes(k));
@@ -415,14 +406,16 @@ export function start(root, opts = {}) {
   }
   function tradeSheet() {
     const t = trade, d = asDeal(), a = answer(d), left = s.R.offers - s.asked;
-    const pickList = (k, key) => { const lots = lotsOf(s, k); return lots.length ? lots.map((i) => `<button class="chip" data-chip="${key}" data-i="${i}" aria-pressed="${t[key].includes(i)}" ${locked(i) ? 'disabled title="Sell the buildings in this district first"' : ''}>${L.iconSvg(SPACES[i])}<span>${SPACES[i].kind === 'burger' ? 'Burger stand' : placeName(i)}<small>${usd(priceOf(s, i))}${s.pawned[i] ? ', mortgaged' : ''}${SPACES[i].kind === 'hood' ? ' · ' + inDistrict[SPACES[i].d].filter((x) => s.owner[x] === k).length + ' of ' + inDistrict[SPACES[i].d].length : ''}</small></span></button>`).join('') : '<p class="note">Nothing to trade yet.</p>'; };
+    const pickList = (k, key) => { const lots = lotsOf(s, k); return lots.length ? lots.map((i) => `<button class="chip" data-chip="${key}" data-i="${i}" aria-pressed="${t[key].includes(i)}" ${locked(i) ? 'disabled title="Sell the buildings in this district first"' : ''}>${L.iconSvg(SPACES[i])}<span>${SPACES[i].kind === 'burger' ? 'Burger stand' : placeName(i)}<small>${usd(priceOf(s, i))}${s.pawned[i] ? ', mortgaged' : ''}${SPACES[i].kind === 'hood' ? ' · ' + inDistrict[SPACES[i].d].filter((x) => s.owner[x] === k).length + '\u00a0of\u00a0' + inDistrict[SPACES[i].d].length : ''}</small></span></button>`).join('') : '<p class="note">Nothing to trade yet.</p>'; };
     const cash = t.cash > 0 ? `You pay ${usd(t.cash)}` : t.cash < 0 ? `You get ${usd(-t.cash)}` : 'No cash';
-    const sets = [YOU, t.to].map((k) => { const g = (k === YOU ? t.get : t.give).filter((i) => SPACES[i].kind === 'hood').map((i) => SPACES[i].d), full = [...new Set(g)].filter((x) => inDistrict[x].every((i) => (s.owner[i] === k && !(k === YOU ? t.give : t.get).includes(i)) || (k === YOU ? t.get : t.give).includes(i))); return full.map((x) => `<p class="${k === YOU ? 'good' : 'warn'}">${k === YOU ? 'You’d own' : NAMES[k] + ' would own'} all of ${DISTRICTS[x].name}.</p>`).join(''); }).join('');
+    // Your side only: what the trade does for a rival is yours to spot on the board.
+    const full = [...new Set(finishing(s, t.get, YOU).map((i) => SPACES[i].d))].filter((x) => !t.give.some((i) => SPACES[i].d === x));
+    const sets = full.map((x) => `<p class="good">You’d own all of ${DISTRICTS[x].name}.</p>`).join('');
     return `<h2>${t.back ? 'Make a counteroffer' : 'Offer a trade'}</h2>
       ${t.back ? '' : `<div class="opts">${[1, 2].map((k) => `<button class="btn" data-do="tradewith" data-i="${k}" aria-pressed="${t.to === k}" ${s.out.includes(k) ? 'disabled' : ''}>${L.flagSvg(k)}${NAMES[k]}</button>`).join('')}</div>`}
       <div class="swap"><section><h3>You get</h3><div class="chips">${pickList(t.to, 'get')}</div></section><section><h3>You give</h3><div class="chips">${pickList(YOU, 'give')}</div></section></div>
       <div class="cash"><button data-cash="-100" aria-label="100 thousand less">−100</button><button data-cash="-10" aria-label="10 thousand less">−10</button><b>${cash}</b><button data-cash="10" aria-label="10 thousand more">+10</button><button data-cash="100" aria-label="100 thousand more">+100</button></div>
-      ${sets}<p class="answer ${a.ok ? 'yes' : ''}">${L.flagSvg(t.to)}<span>${a.text}${a.ok && (t.give.length || t.get.length) ? ` “${reason(d, t.to)}”` : ''}</span>${a.best !== undefined && a.best !== null && a.best !== t.cash ? `<button class="btn" data-do="fair" data-i="${a.best}">${a.ok ? 'Lowest price' : 'Add it'}</button>` : ''}</p>
+      ${sets}<p class="answer ${a.ok ? 'yes' : ''}">${L.flagSvg(t.to)}<span>${a.text}${a.ok && (t.give.length || t.get.length) ? ` “${agree(s, d, t.to)}”` : ''}</span>${a.best !== undefined && a.best !== null && a.best !== t.cash ? `<button class="btn" data-do="fair" data-i="${a.best}">${a.ok ? 'Lowest price' : 'Add it'}</button>` : ''}</p>
       <div class="row"><button class="btn" data-do="close">Back</button><button class="btn go" data-do="offer" ${a.ok && (t.back || left > 0) ? '' : 'disabled'}>${t.back || left > 0 ? 'Make the deal' : 'No offers left this turn'}</button></div>`;
   }
   function logSheet() { return `<h2>What just happened</h2><ul class="log">${log.length ? log.map((l) => `<li class="${l.me ? 'me' : ''}">${l.text}</li>`).join('') : '<li>Nothing yet.</li>'}</ul>`; }
@@ -436,7 +429,7 @@ export function start(root, opts = {}) {
   // ---- The panel under the board ----
   function dealView(d) {
     const get = (k) => (k === d.from ? d.get : d.give), pays = k0 => (k0 === d.from ? d.cash : -d.cash), who = d.from;
-    const side = (k) => { const rows = get(k).map((i) => { const sp = SPACES[i], n = sp.kind === 'hood' ? inDistrict[sp.d].filter((x) => s.owner[x] === k || get(k).includes(x)).length : 0; return `<li>${L.iconSvg(sp)}<span>${placeName(i)}<small>${sp.kind === 'hood' ? `${n} of ${inDistrict[sp.d].length} in ${DISTRICTS[sp.d].name}` : usd(priceOf(s, i))}</small></span></li>`; }); if (pays(k) < 0) rows.push(`<li><i class="coin">$</i><span>${usd(-pays(k))}<small>in cash</small></span></li>`); return rows.join('') || '<li><span>Nothing</span></li>'; };
+    const side = (k) => { const rows = get(k).map((i) => { const sp = SPACES[i], n = sp.kind === 'hood' ? inDistrict[sp.d].filter((x) => s.owner[x] === k || get(k).includes(x)).length : 0; return `<li>${L.iconSvg(sp)}<span>${placeName(i)}<small>${usd(priceOf(s, i))}${sp.kind !== 'hood' ? '' : k === YOU ? `, ${n}\u00a0of\u00a0${inDistrict[sp.d].length} in ${DISTRICTS[sp.d].name}` : `, ${DISTRICTS[sp.d].name}`}</small></span></li>`; }); if (pays(k) < 0) rows.push(`<li><i class="coin">$</i><span>${usd(-pays(k))}<small>in cash</small></span></li>`); return rows.join('') || '<li><span>Nothing</span></li>'; };
     return `<div class="dealt"><section><h3>You get</h3><ul>${side(YOU)}</ul></section><section><h3>${NAMES[who]} gets</h3><ul>${side(who)}</ul></section></div>`;
   }
   const slider = (min, max, v) => `<div class="count"><button data-do="less" aria-label="10 thousand less" ${v <= min ? 'disabled' : ''}>−</button><input id="many" type="range" min="${min}" max="${max}" step="5" value="${v}" aria-label="How much to bid"><button data-do="more" aria-label="10 thousand more" ${v >= max ? 'disabled' : ''}>+</button></div>`;
@@ -444,7 +437,7 @@ export function start(root, opts = {}) {
   function panel() {
     const say = busy ? news.slice(-2).map((x) => x.t).join(' ') : gist(), btn = (d, t, more = '') => `<button class="btn ${more}" data-do="${d}">${t}</button>`, more = `<button class="btn" data-do="places">${LOTS_READY() ? 'Build' : 'Places'}</button>`;
     if (s.over) return { say: headline() + '.', acts: btn('result', 'See the result', 'go') + btn('choose', 'Another match') };
-    if (s.deal && s.deal.to === YOU && !busy) return { say: `${NAMES[s.deal.from]}: “${reason(s.deal, s.deal.from)}”`, mid: dealView(s.deal), acts: btn('no', 'No') + (s.deal.again ? '' : btn('counter', 'Counter')) + btn('yes', 'Take the deal', 'go') };
+    if (s.deal && s.deal.to === YOU && !busy) return { say: `${NAMES[s.deal.from]}: “${pitch(s, s.deal, s.deal.from)}”`, mid: dealView(s.deal), acts: btn('no', 'No') + (s.deal.again ? '' : btn('counter', 'Counter')) + btn('yes', 'Take the deal', 'go') };
     if (s.auction && !busy && actor(s) === YOU) {
       const q = s.auction, [min, max] = bidRange(), can = max >= min;
       if (bid === null) bid = Math.max(min, Math.min(max, round5(Math.max(min, priceOf(s, q.lot) * (q.open ? 0.9 : 0.75)))));

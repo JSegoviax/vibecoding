@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BURGERS, DISTRICTS, inDistrict, LOTS, SIZE, SPACES } from '../src/tycoon/board.js';
 import { act, actor, BANK, canBuild, CLASSIC, fairDeal, newGame, popSides, priceOf, rentOf, valueOf, ways, worthOf } from '../src/tycoon/engine.js';
-import { playOut, think } from '../src/tycoon/minds.js';
+import { finishing, playOut, think } from '../src/tycoon/minds.js';
+import { pitch } from '../src/tycoon/talk.js';
 import { begin, dailySetup, freeSetup, referee, replay, score, theirs, versionOf } from '../src/tycoon/game.js';
 
 test('the board has forty spaces, 28 of them for sale, in whole districts', () => {
@@ -180,6 +181,19 @@ test('when cash changes hands, nobody pays more than twice today’s price of wh
   for (let g = 0; g < 120; g++) playOut('cap' + g, ['steady', 'sharp', 'steady'], g % 2 ? CLASSIC : {}, (a, m, b) => {
     for (const l of b.log) if (l[0] === 'deal' && l[1].cash) { const d = l[1], pays = d.cash > 0 ? listed(a, d.give) + d.cash : listed(a, d.get) - d.cash; assert.ok(pays <= 2 * listed(a, d.cash > 0 ? d.get : d.give) + 5, JSON.stringify(d)); }
   });
+});
+test('a rival never says a trade finishes a district for it, and never leaves you nearly broke for handing it one', () => {
+  let finished = 0, seen = 0; const said = new Set();
+  for (let g = 0; g < 150; g++) playOut('talk' + g, ['steady', 'sharp', 'steady'], g % 2 ? CLASSIC : {}, (a, m) => {
+    if (m[0] !== 'offer' || m[1] !== 0) return;
+    const d = { from: a.seat, to: m[1], give: m[2], get: m[3], cash: m[4] }, text = pitch(a, d, d.from), whole = finishing(a, d.get, d.from);
+    seen++; said.add(text); assert.equal(text, pitch(a, d, d.from), 'the same trade gets the same line');
+    assert.doesNotMatch(text, /undefined|give me all|I’d own|would give me|finishes [^.]* for me/);
+    for (const i of whole) { finished++; assert.ok(!text.includes(DISTRICTS[SPACES[i].d].name), text); }
+    const listed = (l) => l.reduce((n, i) => n + priceOf(a, i), 0);
+    if (d.cash < 0 && !finishing(a, d.give, 0).length) assert.ok(-d.cash <= Math.max(0, listed(d.give) - listed(d.get)) + 60, JSON.stringify(d));
+  });
+  assert.ok(seen > 100 && finished > 20 && said.size > 40, `${seen} ${finished} ${said.size}`);
 });
 test('every move a piece makes is told to the page, so the board never falls behind', () => {
   for (let g = 0; g < 60; g++) playOut('told' + g, ['steady', 'sharp', 'rookie'], g % 2 ? CLASSIC : {}, (a, m, b) => {
