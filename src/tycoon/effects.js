@@ -1,6 +1,6 @@
 // What a drawn card really does, in plain words: who pays, who gets paid, and how much.
 // Every number comes from the match itself, so a card can't say one thing and do another.
-import { BURGERS, DISTRICTS, inDistrict, SPACES } from './board.js';
+import { DISTRICTS, inDistrict, SPACES } from './board.js';
 import { isClassic, lotsOf, popSides, priceOf, YOU } from './engine.js';
 import { usd } from './rules.js';
 
@@ -11,14 +11,14 @@ const verb = (ds, many, one) => (ds.length > 1 || DISTRICTS[ds[0]].name.endsWith
 const count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
 
 // was: the match before this move. next: after it. k: where the card is in next.log. me: who drew it.
-// Gives { say: sentences, tone: 'good' | 'bad' | '' for you, cash: what the card itself changes for each side }.
+// Gives { say: sentences, the outcome first, brief: what the panel says while a card is still moving you, tone: 'good' | 'bad' | '' for you, cash: what the card itself changes for each side }.
 export function effect(card, was, next, k, me) {
   const mine = me === YOU, who = NAMES[me], v = (many, one) => who + ' ' + (mine ? many : one), R = was.R;
   const cash = [0, 0, 0], others = [0, 1, 2].filter((x) => x !== me && !was.out.includes(x));
   // Money a side can't cover yet is owed: it has to sell or mortgage something first, or it's out.
   const pay = () => (next.owed || (next.out.includes(me) && !was.out.includes(me)) ? v('owe', 'owes') : v('pay', 'pays'));
   const tone = () => (cash[YOU] > 0 ? 'good' : cash[YOU] < 0 ? 'bad' : '');
-  const done = (say, t = tone()) => ({ say, tone: t, cash });
+  const done = (say, t = tone(), brief = say.join(' ')) => ({ say, tone: t, cash, brief });
 
   if (card.check) {
     const hot = DISTRICTS.map((_, d) => d).filter((d) => was.mood[d] === 'boom');
@@ -28,7 +28,7 @@ export function effect(card, was, next, k, me) {
   if (card.warm) return warming(card.warm, was, next, done);
 
   if (card.pass) return done([`${v('keep', 'keeps')} this side-street card. ` + (isClassic(was) ? `It gets ${mine ? 'you' : 'them'} out of the traffic jam once, for free.` : `The next time something sends ${mine ? 'you' : 'them'} to the traffic jam, ${mine ? 'you don’t' : 'they don’t'} get stuck.`)], mine ? 'good' : '');
-  if (card.jam) return done([`${v('go', 'goes')} to the traffic jam and ${mine ? 'get' : 'gets'} stuck.`].concat(mine ? [`To get out, roll a double${was.passes[me] ? ', use your side-street card' : ''} or pay ${usd(R.bail)}.`] : []), mine ? 'bad' : '');
+  if (card.jam) return done([`${v('go', 'goes')} to the traffic jam and ${mine ? 'get' : 'gets'} stuck.`].concat(mine ? [`To get out, roll a double${was.passes[me] ? ', use your side-street card' : ''} or pay ${usd(R.bail)}.`] : []), mine ? 'bad' : '', `${v('go', 'goes')} to the traffic jam.`);
   if (card.to !== undefined || card.near || card.back) return moving(card, was, next, k, me, { v, mine, who, done, cash });
 
   if (card.each > 0) {
@@ -48,10 +48,10 @@ export function effect(card, was, next, k, me) {
     const lots = lotsOf(was, me), towers = lots.filter((i) => was.built[i] === R.top).length, houses = lots.reduce((n, i) => n + (was.built[i] === R.top ? 0 : was.built[i]), 0);
     const each = Math.abs(card.perBuilding), tower = each * (isClassic(was) ? 4 : R.top), sum = each * houses + tower * towers, up = card.perBuilding > 0;
     cash[me] = up ? sum : -sum;
-    const rate = `${up ? v('get', 'gets') : v('pay', 'pays')} ${usd(each)} for each house and ${usd(tower)} for each tower.`;
+    const rate = `${usd(each)} for each house and ${usd(tower)} for each tower`, they = mine ? 'you' : 'they';
     const have = list([houses ? count(houses, 'house') : '', towers ? count(towers, 'tower') : ''].filter(Boolean));
-    if (!sum) return done([rate, `${v('have', 'has')} none, so ${mine ? 'you' : 'they'} ${up ? 'get' : 'pay'} nothing.`]);
-    return done([rate, `${v('have', 'has')} ${have}, so ${mine ? 'you' : 'they'} ${up ? 'get' : pay().split(' ')[1].replace(/s$/, '')} ${usd(sum)}.`]);
+    if (!sum) return done([`${up ? v('get', 'gets') : v('pay', 'pays')} nothing.`, `It ${up ? 'pays' : 'costs'} ${rate}, and ${they} have none.`]);
+    return done([`${up ? v('get', 'gets') : pay()} ${usd(sum)}.`, `That’s ${rate}. ${v('have', 'has')} ${have}.`]);
   }
   cash[me] = card.cash;
   return done([card.cash > 0 ? `${v('get', 'gets')} ${usd(card.cash)} from the bank.` : `${pay()} the bank ${usd(-card.cash)}.`]);
@@ -67,7 +67,7 @@ function warming(warm, was, next, done) {
   if (booms.length) say.push(`${list(booms.map(name))} ${verb(booms, 'reach', 'reaches')} ${top} dots and ${verb(booms, 'boom', 'booms')}: prices up by half, rents double.`);
   if (moved.length === 1 && warm.length === 1) {
     const [d, n] = moved[0], own = inDistrict[d].filter((i) => was.owner[i] === YOU).map((i) => SPACES[i].name);
-    say.push(`${name(d)} ${n > 0 ? verb([d], 'get', 'gets') : verb([d], 'lose', 'loses')} ${dots(n)}, for a total of ${next.heat[d]} of ${top}.`, `At ${top}, the district booms and rents double.${own.length ? ` You own ${list(own)} there.` : ''}`);
+    say.push(`${name(d)} ${n > 0 ? verb([d], 'get', 'gets') : verb([d], 'lose', 'loses')} ${dots(n)}, now ${next.heat[d]} of ${top}.`, `At ${top}, the district booms and rents double.${own.length ? ` You own ${list(own)} there.` : ''}`);
   } else if (moved.length) {
     const n = moved[0][1];
     say.push(`${list(moved.map(([d]) => name(d)))} ${n > 0 ? verb(moved.map(([d]) => d), 'get', 'gets') : verb(moved.map(([d]) => d), 'lose', 'loses')} ${dots(n)}${moved.length > 1 ? ' each' : ''}.`);
@@ -86,17 +86,18 @@ function moving(card, was, next, k, me, { v, mine, done, cash }) {
   const rest = []; for (const l of next.log.slice(k + 1)) { if (l[0] === 'news' || l[0] === 'block') break; rest.push(l); }
   const to = rest.find((l) => l[0] === 'moved')[2], sp = SPACES[to], paid = rest.some((l) => l[0] === 'payday'), say = [];
   if (paid) cash[me] = was.R.payday;
-  if (to === 0) return done([`${v('move', 'moves')} to Payday and ${mine ? 'get' : 'gets'} ${usd(was.R.payday)}.`]);
+  if (to === 0) return done([`${v('go', 'goes')} to Payday and ${mine ? 'get' : 'gets'} ${usd(was.R.payday)}.`], mine ? 'good' : '', `${v('go', 'goes')} to Payday.`);
   const place = card.near ? 'the next Quick Cali Burger' : sp.name;
-  say.push(card.back ? `${v('go', 'goes')} back ${card.back} spaces to ${place}.` : `${v('move', 'moves')} to ${place}.`);
+  const rent = rest.find((l) => l[0] === 'rent'), owner = was.owner[to], fee = sp.kind === 'fee';
+  const goes = card.back ? `${v('go', 'goes')} back ${card.back} spaces to ${place}` : `${v('go', 'goes')} to ${place}`, cost = mine ? 'pay' : 'pays';
+  say.push(goes + (rent ? ` and ${cost} ${owner === YOU ? 'you' : NAMES[owner]} ${usd(rent[3])}` : fee ? ` and ${cost} ${usd(sp.fee)}` : '') + '.');
   if (paid) say.push(`${v('pass', 'passes')} Payday and ${mine ? 'get' : 'gets'} ${usd(was.R.payday)}.`);
-  const rent = rest.find((l) => l[0] === 'rent'), owner = was.owner[to], owns = owner === YOU ? 'You own it' : `${NAMES[owner]} owns it`;
   let good = paid && mine, bad = false;
-  if (rent) { say.push(`${owns}, so ${mine ? 'you pay' : NAMES[me] + ' pays'} ${usd(rent[3])}${BURGERS.includes(to) && card.near ? ', double the usual' : ''}.`); if (owner === YOU) good = true; if (mine) bad = true; }
-  else if (sp.kind === 'fee') { say.push(`That costs ${mine ? 'you' : 'them'} ${usd(sp.fee)}.`); bad = mine; }
+  if (rent) { if (card.near) say.push('That’s double the usual price.'); if (owner === YOU) good = true; if (mine) bad = true; }
+  else if (fee) bad = mine;
   else if (sp.kind === 'news' || sp.kind === 'block') say.push(`${v('draw', 'draws')} another card there.`);
   else if (owner === me) say.push(mine ? 'It’s yours, so you pay nothing.' : 'It’s theirs, so they pay nothing.');
   else if (owner >= 0) say.push('It’s mortgaged, so there’s no rent.');
   else if (sp.price) say.push(`Nobody owns it, so it’s for sale at ${usd(priceOf(was, to))}.`);
-  return done(say, good && !bad ? 'good' : bad && !good ? 'bad' : '');
+  return done(say, good && !bad ? 'good' : bad && !good ? 'bad' : '', goes + '.');
 }

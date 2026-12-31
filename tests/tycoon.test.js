@@ -221,7 +221,7 @@ test('every card says what it does, and does what it says', () => {
         deep++;
         const card = (l[0] === 'block' ? BLOCK : rules === CLASSIC ? CLASSIC_NEWS : NEWS)[l[2]], does = effect(card, was, next, k, me), text = does.say.join(' ');
         does.cash.forEach((c, x) => { sums[x] += c; });
-        seen.set((rules === CLASSIC ? 'c' : 'b') + card.text, text);
+        seen.set((rules === CLASSIC ? 'c' : 'b') + l[0] + card.text, text);
         assert.ok(text.length > 15 && text.length < 230 && !/undefined|NaN|null/.test(text), card.text + ' ' + text);
         const mine = Math.abs(does.cash[me]);
         if (mine) assert.ok(text.includes(mine >= 1000 ? 'M' : '$' + mine + 'K'), `${card.text} ${text} should name ${mine}`);

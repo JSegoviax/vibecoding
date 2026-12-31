@@ -57,9 +57,10 @@
 .ct .scene:is(.news,.block) svg { width: 34px; height: 34px; }
 /* The story is quiet. What the card does to the money is what you read first. */
 .ct .scene:has(.does) p { color: #c9d4e6; }
-.ct .scene p.does { margin-top: 7px; padding-top: 7px; border-top: 1px solid #ffffff24; color: var(--ink); font-weight: 700; }
-.ct .scene p.does.good { color: #8fe8b4; }
-.ct .scene p.does.bad { color: #ffb3a6; }
+.ct .scene p.does { margin-top: 7px; padding-top: 7px; border-top: 1px solid #ffffff24; color: var(--ink); }
+.ct .scene .does strong { display: block; font-size: 1.2em; line-height: 1.22; font-weight: 800; margin-bottom: 3px; }
+.ct .scene .does.good strong { color: #8fe8b4; }
+.ct .scene .does.bad strong { color: #ffb3a6; }
 .ct .scene.news { border-color: #ff9d8a; }
 .ct .scene.block { border-color: #ffc7dd; }
 .ct .scene.boom { border-color: #ffb347; background: #3a2412; }

@@ -147,7 +147,7 @@ export function start(root, opts = {}) {
       showScene(what, (what === 'news' ? 'Headline' : 'Block party') + (mine(a) ? '' : ' for ' + NAMES[a]), card.text, L.iconSvg(SPACES[what === 'news' ? 7 : 2]), does);
       if (!goes) settle();
       // The panel says it too. A card that moves you says the rest as it happens.
-      line((mine(a) ? '' : NAMES[a] + ' draws: ') + card.text + ' ' + (goes || card.jam ? does.say.slice(0, 1) : does.say).join(' '), mine(a) || does.tone !== ''); sound.play('card'); draw();
+      line((mine(a) ? '' : NAMES[a] + ' draws: ') + card.text + ' ' + does.brief, mine(a) || does.tone !== ''); sound.play('card'); draw();
       return (mine(a) ? 2600 : 2100) + (goes || card.jam ? 600 : 0);
     }
     if (what === 'jam') { board.put(a, 10); settle(); line((mine(a) ? 'You’re' : NAMES[a] + ' is') + ' stuck in the traffic jam.', mine(a)); sound.play('thud'); return 1000; }
@@ -473,7 +473,7 @@ export function start(root, opts = {}) {
   function drawBoard() {
     const label = (i) => { const sp = SPACES[i]; return sp.name + (sp.price ? ', ' + (shown.owner[i] === BANK ? 'for sale at ' + usd(priceOf(shown, i)) : (shown.owner[i] === YOU ? 'yours' : NAMES[shown.owner[i]] + '’s') + ', rent ' + usd(rentOf(shown, i, 7))) : ''); };
     board.draw(shown, { marks, dots, dice: scene && scene.kind !== 'held' ? null : dice, label });
-    $('scene').className = 'scene' + (scene ? ' on ' + scene.kind : ''); if (scene) $('scene').innerHTML = `${scene.icon}<div><b>${scene.title}</b><p>${scene.text}</p>${scene.does ? `<p class="does ${scene.does.tone}">${scene.does.say.join(' ')}</p>` : ''}</div>`;
+    $('scene').className = 'scene' + (scene ? ' on ' + scene.kind : ''); if (scene) $('scene').innerHTML = `${scene.icon}<div><b>${scene.title}</b><p>${scene.text}</p>${scene.does ? `<p class="does ${scene.does.tone}"><strong>${scene.does.say[0]}</strong> ${scene.does.say.slice(1).join(' ')}</p>` : ''}</div>`;
   }
   let said = '';
   function drawPlay() {
