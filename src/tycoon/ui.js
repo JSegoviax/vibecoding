@@ -148,7 +148,7 @@ export function start(root, opts = {}) {
       if (!goes) settle();
       // The panel says it too. A card that moves you says the rest as it happens.
       line((mine(a) ? '' : NAMES[a] + ' draws: ') + card.text + ' ' + does.brief, mine(a) || does.tone !== ''); sound.play('card'); draw();
-      return (mine(a) ? 2600 : 2100) + (goes || card.jam ? 600 : 0);
+      return mine(a) ? (goes || card.jam ? 4200 : 2600) : does.tone ? 3400 : 2300;   // Skip cuts it short
     }
     if (what === 'jam') { board.put(a, 10); settle(); line((mine(a) ? 'You’re' : NAMES[a] + ' is') + ' stuck in the traffic jam.', mine(a)); sound.play('thud'); return 1000; }
     if (what === 'doubles') { line('A third double in a row. ' + (mine(a) ? 'You’re' : NAMES[a] + ' is') + ' going too fast.', mine(a)); return 900; }
