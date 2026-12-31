@@ -91,9 +91,10 @@ function moving(card, was, next, k, me, { v, mine, done, cash }) {
   const rent = rest.find((l) => l[0] === 'rent'), owner = was.owner[to], fee = sp.kind === 'fee';
   const goes = card.back ? `${v('go', 'goes')} back ${card.back} spaces to ${place}` : `${v('go', 'goes')} to ${place}`, cost = mine ? 'pay' : 'pays';
   say.push(goes + (rent ? ` and ${cost} ${owner === YOU ? 'you' : NAMES[owner]} ${usd(rent[3])}` : fee ? ` and ${cost} ${usd(sp.fee)}` : '') + '.');
+  if (rent && card.near) say.push('That’s double the usual price.');
   if (paid) say.push(`${v('pass', 'passes')} Payday and ${mine ? 'get' : 'gets'} ${usd(was.R.payday)}.`);
   let good = paid && mine, bad = false;
-  if (rent) { if (card.near) say.push('That’s double the usual price.'); if (owner === YOU) good = true; if (mine) bad = true; }
+  if (rent) { if (owner === YOU) good = true; if (mine) bad = true; }
   else if (fee) bad = mine;
   else if (sp.kind === 'news' || sp.kind === 'block') say.push(`${v('draw', 'draws')} another card there.`);
   else if (owner === me) say.push(mine ? 'It’s yours, so you pay nothing.' : 'It’s theirs, so they pay nothing.');
