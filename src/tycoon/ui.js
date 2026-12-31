@@ -8,6 +8,7 @@ import { makeLocalTable, rank } from '../daily/table.js';
 import { makeSound } from '../daily/sound.js';
 import { BURGERS, DISTRICTS, DRAWS, inDistrict, SPACES } from './board.js';
 import { BLOCK, CLASSIC_NEWS, NEWS } from './cards.js';
+import { effect } from './effects.js';
 import { act, actor, BANK, bare, buildCost, canBuild, fairDeal, half, hasSet, isClassic, liftCost, lotsOf, lowestBid, popSides, priceOf, rentParts, rentOf, round5, valueOf, ways, worthOf, YOU } from './engine.js';
 import { dealGain, finishing, STYLES, think } from './minds.js';
 import { agree, pitch } from './talk.js';
@@ -126,7 +127,7 @@ export function start(root, opts = {}) {
     if (!calm && !hurry && far > 0) { for (let k = 1; k <= far; k++) { board.put(seat, (from + k) % 40); await wait(k === far ? 170 : pace); if (id !== run) return; } }
     board.put(seat, to);
   }
-  const showScene = (kind, title, text, icon = '') => { scene = { kind, title, text, icon }; };
+  const showScene = (kind, title, text, icon = '', does = null) => { scene = { kind, title, text, icon, does }; };
   async function beat(l, was, next, id) {
     const [what, a, b, c, d] = l, mine = (k) => k === YOU, turn = was.seat, fast = !mine(turn);
     // The board catches up here, and any district that got or lost dots says so.
@@ -142,10 +143,12 @@ export function start(root, opts = {}) {
     if (what === 'fee') { settle(); marks = [[b, '#ffb3a6']]; line(`${says(a, 'pays', 'pay')} ${usd(c)} for ${b === 4 ? 'a smog check' : 'street sweeping'}.`, mine(a)); sound.play(mine(a) ? 'lose' : 'thud'); return mine(a) ? 1000 : 700; }
     if (what === 'news' || what === 'block') {
       const card = (what === 'block' ? BLOCK : isClassic(was) ? CLASSIC_NEWS : NEWS)[b];
-      showScene(what, what === 'news' ? 'Headline' : 'Block party', card.text, L.iconSvg(SPACES[what === 'news' ? 7 : 2]));
-      if (!card.to && !card.near && !card.back) settle();
-      line((mine(a) ? '' : NAMES[a] + ' draws: ') + card.text + cardMoney(card, was, next, a), mine(a)); sound.play('card'); draw();
-      return mine(a) ? 2100 : 1500;
+      const goes = card.to !== undefined || card.near || card.back, does = effect(card, was, next, next.log.indexOf(l), a);
+      showScene(what, (what === 'news' ? 'Headline' : 'Block party') + (mine(a) ? '' : ' for ' + NAMES[a]), card.text, L.iconSvg(SPACES[what === 'news' ? 7 : 2]), does);
+      if (!goes) settle();
+      // The panel says it too. A card that moves you says the rest as it happens.
+      line((mine(a) ? '' : NAMES[a] + ' draws: ') + card.text + ' ' + (goes || card.jam ? does.say.slice(0, 1) : does.say).join(' '), mine(a) || does.tone !== ''); sound.play('card'); draw();
+      return (mine(a) ? 2600 : 2100) + (goes || card.jam ? 600 : 0);
     }
     if (what === 'jam') { board.put(a, 10); settle(); line((mine(a) ? 'You’re' : NAMES[a] + ' is') + ' stuck in the traffic jam.', mine(a)); sound.play('thud'); return 1000; }
     if (what === 'doubles') { line('A third double in a row. ' + (mine(a) ? 'You’re' : NAMES[a] + ' is') + ' going too fast.', mine(a)); return 900; }
@@ -189,15 +192,6 @@ export function start(root, opts = {}) {
       line((mine(a) ? 'You can’t pay, so you’re out.' : NAMES[a] + ' can’t pay and is out.') + (took === undefined || took === false ? '' : ' ' + (took === YOU ? 'You take' : NAMES[took] + ' takes') + ' everything.'), true); sound.play(mine(a) ? 'lose' : 'cheer'); draw(); return 2300;
     }
     return fast ? 200 : 0;
-  }
-  function cardMoney(card, was, next, a) {
-    if (card.pass || card.jam || card.near || card.back || card.check || card.to) return '';
-    if (card.warm) {
-      const got = dotsIn(was, next), by = (n) => got.filter(([, x]) => x === n).map(([d]) => DISTRICTS[d].name), sizes = [...new Set(got.map(([, n]) => n))];
-      return sizes.map((n) => ` ${list(by(n))} ${n > 0 ? (by(n).length > 1 ? 'get' : 'gets') : by(n).length > 1 ? 'lose' : 'loses'} ${plural(Math.abs(n), 'dot')}${by(n).length > 1 ? ' each' : ''}.`).join('') || (next.log.some((x) => x[0] === 'boom') ? '' : ' No dots change.');
-    }
-    const n = next.owed ? -next.owed.sum : next.cash[a] - was.cash[a] - next.log.filter((x) => x[0] === 'payday').length * was.R.payday;
-    return n ? ' ' + (n > 0 ? '+' : '') + usd(n) + '.' : card.perBuilding ? ' No buildings, so nothing changes.' : '';
   }
   // Plays out one move, yours or a rival's.
   async function play(m) {
@@ -479,7 +473,7 @@ export function start(root, opts = {}) {
   function drawBoard() {
     const label = (i) => { const sp = SPACES[i]; return sp.name + (sp.price ? ', ' + (shown.owner[i] === BANK ? 'for sale at ' + usd(priceOf(shown, i)) : (shown.owner[i] === YOU ? 'yours' : NAMES[shown.owner[i]] + '’s') + ', rent ' + usd(rentOf(shown, i, 7))) : ''); };
     board.draw(shown, { marks, dots, dice: scene && scene.kind !== 'held' ? null : dice, label });
-    $('scene').className = 'scene' + (scene ? ' on ' + scene.kind : ''); if (scene) $('scene').innerHTML = `${scene.icon}<div><b>${scene.title}</b><p>${scene.text}</p></div>`;
+    $('scene').className = 'scene' + (scene ? ' on ' + scene.kind : ''); if (scene) $('scene').innerHTML = `${scene.icon}<div><b>${scene.title}</b><p>${scene.text}</p>${scene.does ? `<p class="does ${scene.does.tone}">${scene.does.say.join(' ')}</p>` : ''}</div>`;
   }
   let said = '';
   function drawPlay() {

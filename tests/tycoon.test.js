@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { BURGERS, DISTRICTS, inDistrict, LOTS, SIZE, SPACES } from '../src/tycoon/board.js';
 import { act, actor, BANK, canBuild, CLASSIC, fairDeal, newGame, popSides, priceOf, rentOf, valueOf, ways, worthOf } from '../src/tycoon/engine.js';
 import { finishing, playOut, think } from '../src/tycoon/minds.js';
+import { BLOCK, CLASSIC_NEWS, NEWS } from '../src/tycoon/cards.js';
+import { effect } from '../src/tycoon/effects.js';
 import { pitch } from '../src/tycoon/talk.js';
 import { begin, dailySetup, freeSetup, referee, replay, score, theirs, versionOf } from '../src/tycoon/game.js';
 
@@ -199,4 +201,36 @@ test('every move a piece makes is told to the page, so the board never falls beh
   for (let g = 0; g < 60; g++) playOut('told' + g, ['steady', 'sharp', 'rookie'], g % 2 ? CLASSIC : {}, (a, m, b) => {
     [0, 1, 2].forEach((k) => { if (a.at[k] !== b.at[k]) { const told = b.log.filter((l) => (['moved', 'jam', 'sidestreet'].includes(l[0])) && l[1] === k).pop(); assert.ok(told, `seat ${k} moved in silence after ${m}`); assert.equal(told[0] === 'moved' ? told[2] : 10, b.at[k]); } });
   });
+});
+// Puts every card in front of every side, in matches at many stages, and checks its words against the money.
+test('every card says what it does, and does what it says', () => {
+  const seen = new Map();
+  for (const rules of [{}, CLASSIC]) for (let g = 0; g < 14; g++) {
+    const at = [];
+    playOut('cards' + g, ['steady', 'sharp', 'steady'], rules, (a) => { if (a.phase === 'roll' && !a.deal && !a.auction && !a.jammed[a.seat]) at.push(a); });
+    for (let j = 0; j < at.length; j += Math.max(1, Math.floor(at.length / 25))) for (const [kind, key] of [['news', 'news'], ['block', 'block']]) for (let n = 0; n < 12; n++) {
+      const spots = SPACES.map((x, i) => (x.kind === kind ? i : -1)).filter((i) => i >= 0), from = at[j], me = from.seat, roll = from.dice[0] + from.dice[1];
+      const was = { ...from, doubles: 0, [key]: n, at: from.at.map((x, k) => (k === me ? (spots[n % 3] - roll + SIZE) % SIZE : x)) }, next = act(was, ['go', roll]);
+      const sums = [0, 0, 0];
+      let deep = 0;
+      next.log.forEach((l, k) => {
+        if (l[0] === 'rent') { sums[l[1]] -= l[3]; sums[l[4]] += l[3]; }
+        if (l[0] === 'fee') sums[l[1]] -= l[3];
+        if (l[0] === 'payday' && !deep) sums[l[1]] += from.R.payday;   // Payday on the way to the card; after it, the card says so
+        if (l[0] !== 'news' && l[0] !== 'block') return;
+        deep++;
+        const card = (l[0] === 'block' ? BLOCK : rules === CLASSIC ? CLASSIC_NEWS : NEWS)[l[2]], does = effect(card, was, next, k, me), text = does.say.join(' ');
+        does.cash.forEach((c, x) => { sums[x] += c; });
+        seen.set((rules === CLASSIC ? 'c' : 'b') + card.text, text);
+        assert.ok(text.length > 20 && text.length < 230 && !/undefined|NaN|null/.test(text), card.text + ' ' + text);
+        const mine = Math.abs(does.cash[me]);
+        if (mine) assert.ok(text.includes(mine >= 1000 ? 'M' : '$' + mine + 'K'), `${card.text} ${text} should name ${mine}`);
+        if (card.warm) card.warm.forEach(([d]) => { if (next.heat[d] !== was.heat[d]) assert.ok(text.includes(DISTRICTS[d].name), text); });
+        if (card.to || card.near || card.back) assert.ok(text.includes(SPACES[next.log.slice(k + 1).find((x) => x[0] === 'moved')[2]].name), text);
+      });
+      assert.ok(deep, 'no card');
+      if (!next.owed && !next.out.some((x) => !was.out.includes(x))) assert.deepEqual(next.cash.map((c, x) => c - was.cash[x]), sums, JSON.stringify(next.log));
+    }
+  }
+  assert.equal(seen.size, NEWS.length + CLASSIC_NEWS.length + BLOCK.length * 2, 'every card came up in both modes');
 });
