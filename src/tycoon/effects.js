@@ -36,7 +36,7 @@ export function effect(card, was, next, k, me) {
     const broke = others.filter((x) => !cash[x]), able = others.filter((x) => cash[x]);
     if (broke.length) return done([`${list(broke.map((x) => NAMES[x]))} ${broke.length > 1 || broke[0] === YOU ? 'have' : 'has'} no cash to give.`, able.length ? `${NAMES[able[0]]} ${able[0] === YOU ? 'pay' : 'pays'} ${mine ? 'you' : who} ${usd(cash[me])}.` : `${v('get', 'gets')} nothing.`]);
     const same = others.every((x) => cash[x] === cash[others[0]]), all = others.length > 1 ? `, ${usd(cash[me])} in all` : '';
-    if (!same) return done([list(others.map((x) => `${NAMES[x]} ${x === YOU ? 'pay' : 'pays'} ${usd(-cash[x])}`)) + ` to ${mine ? 'you' : who}.`]);
+    if (!same) return done([list(others.map((x) => `${NAMES[x]} ${x === YOU ? 'pay' : 'pays'} ${usd(-cash[x])}`)) + ` to ${mine ? 'you' : who}, ${usd(cash[me])} in all.`]);
     return done([`${list(others.map((x) => NAMES[x]))} ${others.length > 1 ? 'each pay' : others[0] === YOU ? 'pay' : 'pays'} ${mine ? 'you' : who} ${usd(-cash[others[0]])}${all}.`]);
   }
   if (card.each < 0) {

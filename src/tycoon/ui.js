@@ -8,7 +8,7 @@ import { makeLocalTable, rank } from '../daily/table.js';
 import { makeSound } from '../daily/sound.js';
 import { BURGERS, DISTRICTS, DRAWS, inDistrict, SPACES } from './board.js';
 import { BLOCK, CLASSIC_NEWS, NEWS } from './cards.js';
-import { effect } from './effects.js';
+import { effect as cardEffect } from './effects.js';
 import { act, actor, BANK, bare, buildCost, canBuild, fairDeal, half, hasSet, isClassic, liftCost, lotsOf, lowestBid, popSides, priceOf, rentParts, rentOf, round5, valueOf, ways, worthOf, YOU } from './engine.js';
 import { dealGain, finishing, STYLES, think } from './minds.js';
 import { agree, pitch } from './talk.js';
@@ -143,7 +143,7 @@ export function start(root, opts = {}) {
     if (what === 'fee') { settle(); marks = [[b, '#ffb3a6']]; line(`${says(a, 'pays', 'pay')} ${usd(c)} for ${b === 4 ? 'a smog check' : 'street sweeping'}.`, mine(a)); sound.play(mine(a) ? 'lose' : 'thud'); return mine(a) ? 1000 : 700; }
     if (what === 'news' || what === 'block') {
       const card = (what === 'block' ? BLOCK : isClassic(was) ? CLASSIC_NEWS : NEWS)[b];
-      const goes = card.to !== undefined || card.near || card.back, does = effect(card, was, next, next.log.indexOf(l), a);
+      const goes = card.to !== undefined || card.near || card.back, does = cardEffect(card, was, next, next.log.indexOf(l), a);
       showScene(what, (what === 'news' ? 'Headline' : 'Block party') + (mine(a) ? '' : ' for ' + NAMES[a]), card.text, L.iconSvg(SPACES[what === 'news' ? 7 : 2]), does);
       if (!goes) settle();
       // The panel says it too. A card that moves you says the rest as it happens.
